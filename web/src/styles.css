@@ -793,5 +793,14 @@ dialog small { display: block; color: var(--accent); font-size: 13px; }
 }
 .quiet .icon { color: currentColor; }
 .vehicle-form input::placeholder { color: #a4afbf; }
-.booking .card strong { font-weight: 650; }
-.booking .card .muted { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.booking .card .row { flex-wrap: nowrap; gap: 10px; align-items: center; }
+.booking .card .badge { flex-shrink: 0; max-width: 42%; }
+.booking .card strong {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 650;
+}
+.booking .card .muted { display: none; }
