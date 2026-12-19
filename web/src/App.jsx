@@ -1,9 +1,13 @@
+import "@fontsource-variable/unbounded";
+import "@fontsource-variable/manrope";
+import logo from "./feal.png";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Navigate, Route, Routes, useLocation, useNavigate, useParams } from "react-router-dom";
 import { api, getToken, mediaUrl, setToken } from "./api.js";
 import { money, STATUS } from "./status.js";
 
 const PATHS = {
+  spark: <path d="M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z" />,
   user: <><circle cx="12" cy="8" r="3.2" /><path d="M5.2 19c1.1-3.1 3.5-4.8 6.8-4.8s5.7 1.7 6.8 4.8" /></>,
   lock: <><rect x="5" y="11" width="14" height="9" rx="2.2" /><path d="M8.2 11V8.2a3.8 3.8 0 0 1 7.6 0V11" /></>,
   eye: <><path d="M2.5 12s3.4-6.2 9.5-6.2S21.5 12 21.5 12 18.1 18.2 12 18.2 2.5 12 2.5 12Z" /><circle cx="12" cy="12" r="2.5" /></>,
@@ -13,10 +17,10 @@ const PATHS = {
   requests: <><path d="M7 4.5h7.2L18.5 9v10.5H7z" /><path d="M14 4.5V9h4.5" /><path d="M9.5 13h5" /><path d="M9.5 16.2h3.4" /></>,
   plus: <><path d="M12 6v12" /><path d="M6 12h12" /></>,
   arrow: <><path d="M5 12h14" /><path d="M13 6l6 6-6 6" /></>,
-  photo: <><rect x="4" y="6" width="16" height="13" rx="2.2" /><circle cx="9" cy="11" r="1.4" /><path d="m8 16 3.2-3.2 2.2 2.2 2-2 2.6 3" /></>,
-  audio: <><path d="M12 4.8v9.2" /><path d="M8.4 8.2a4.4 4.4 0 0 0 0 6.2" /><path d="M15.6 8.2a4.4 4.4 0 0 1 0 6.2" /><path d="M6 18.2h12" /></>,
+  photo: <><path d="M2 9q0-2 2-2h3l2-3h6l2 3h3q2 0 2 2v9q0 2-2 2H4q-2 0-2-2z"/><circle cx="12" cy="13" r="3.5"/></>,
+  audio: <><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M6 10v2a6 6 0 0 0 12 0v-2M12 18v4m-3 0h6"/></>,
   video: <><rect x="3.5" y="7" width="12" height="10" rx="2" /><path d="m15.5 10.2 5-2.4v8.4l-5-2.4z" /></>,
-  car: <><path d="M4.5 15.5h15" /><path d="M6.4 15.5 7.6 10h8.8l1.2 5.5" /><circle cx="8.2" cy="16.6" r="1.2" /><circle cx="15.8" cy="16.6" r="1.2" /></>,
+  car: <path d="M3 17h18v-5l-2-2-2-5H7l-2 5-2 2zM5 10h14M5 17v2m14-2v2M6 14h2m8 0h2"/> ,
 };
 
 function Icon({ name }) {
@@ -28,7 +32,7 @@ function Icon({ name }) {
 }
 
 function Logo({ compact = false }) {
-  return <div className={compact ? "logo compact" : "logo"}><span>FEAL</span>EXPERT</div>;
+  return <img className={compact ? "logo compact" : "logo"} src={logo} alt="FEAL EXPERT" />;
 }
 
 function useSession() {
@@ -68,13 +72,8 @@ function AuthScreen({ onAuth }) {
   return (
     <div className="page">
       <main className="login">
-        <aside className="cover">
-          <Logo />
-          <h1>Ремонт автомобиля<br />под контролем</h1>
-          <p>От первого вопроса до согласования сметы и приёмки работ.</p>
-        </aside>
         <form className="screen auth" onSubmit={submit}>
-          <h2>{mode === "login" ? "Вход в кабинет" : "Создать аккаунт"}</h2>
+          <Logo />
           <div className="tabs">
             <button type="button" className={mode === "login" ? "active" : ""} onClick={() => setMode("login")}>Вход</button>
             <button type="button" className={mode === "register" ? "active" : ""} onClick={() => setMode("register")}>Регистрация</button>
@@ -103,14 +102,14 @@ function Shell({ user, children }) {
   const navigate = useNavigate();
   const location = useLocation();
   const items = user.role === "client"
-    ? [["/", "Главная", "home"], ["/garage", "Гараж", "garage"], ["/requests", "Заявки", "requests"]]
+    ? [["/", "Главная", "home"], ["/garage", "Гараж", "car"], ["/requests", "Заявки", "requests"]]
     : user.role === "master"
       ? [["/", "Заявки", "requests"], ["/garage", "Сервис", "garage"], ["/profile", "Профиль", "user"]]
       : [["/", "Очередь", "requests"], ["/garage", "Сервисы", "garage"], ["/profile", "Профиль", "user"]];
   const path = location.pathname;
   return (
     <div className="page">
-      <div className="phone">
+      <div className={path === "/" && user.role === "client" ? "phone client-home" : "phone"}>
         <header className="topbar">
           <Logo compact />
           <button className="quiet" type="button" onClick={() => navigate("/profile")}>
@@ -120,7 +119,7 @@ function Shell({ user, children }) {
         <nav className="nav">
           {items.map(([to, label, icon]) => (
             <button key={to} className={path === to || (to !== "/" && path.startsWith(to)) ? "active" : ""} onClick={() => navigate(to)}>
-              <Icon name={icon} />
+              <span><Icon name={icon} /></span>
               {label}
             </button>
           ))}
@@ -146,9 +145,17 @@ function Home({ user }) {
   return (
     <>
       <section className="hero">
-        <div className="kicker">ИИ-АССИСТЕНТ</div>
-        <h2>Что случилось с автомобилем?</h2>
-        <p>Опишите симптомы. Ассистент задаст уточняющие вопросы и подготовит заявку для сервиса.</p>
+        <div className="kicker">
+          <span><Icon name="spark" />ИИ-АССИСТЕНТ</span>
+          01 / ЗАЯВКА
+        </div>
+        <h2>Что случилось<br />с автомобилем?</h2>
+        <p>Опишите поломку и приложите материалы. ИИ задаст уточняющие вопросы и соберёт заявку для сервиса.</p>
+        <div className="formats">
+          <span><Icon name="photo" />Фото</span>
+          <span><Icon name="audio" />Аудио</span>
+          <span><Icon name="video" />Видео</span>
+        </div>
         <button className="btn" onClick={() => navigate("/new")}>Начать заявку <Icon name="arrow" /></button>
       </section>
       <div className="dashboard"><section>
@@ -284,7 +291,7 @@ function NewRequest() {
 
   const chat = useRef(null);
   const input = useRef(null);
-  const thinking = busy && messages.at(-1)?.role === "user";
+  const [thinking, setThinking] = useState(false);
 
   useEffect(() => {
     chat.current.scrollTop = chat.current.scrollHeight;
@@ -295,6 +302,7 @@ function NewRequest() {
     const content = text.trim();
     if (busy || !content) return;
     const next = [...messages, { role: "user", content }];
+    setThinking(true);
     setMessages(next);
     setText("");
     setBusy(true);
@@ -309,6 +317,7 @@ function NewRequest() {
       setText(content);
       setError("Не удалось получить ответ. Попробуйте ещё раз.");
     } finally {
+      setThinking(false);
       setBusy(false);
     }
   }
@@ -330,7 +339,7 @@ function NewRequest() {
     <>
       <button className="back" type="button" onClick={() => navigate("/")}>Назад</button>
       <h1>Новая заявка</h1>
-      <p className="hint">ИИ уточняет симптомы и собирает заявку. Это не окончательный диагноз.</p>
+      <p className="hint">Фото, аудио и видео можно приложить после создания заявки.</p>
       <label className="field select">
         <Icon name="car" />
         <select value={carId} onChange={(e) => setCarId(e.target.value)}>
@@ -493,13 +502,13 @@ function RequestDetail({ user }) {
         </article>
       )}
       <label className="btn ghost" style={{ display: "grid", placeItems: "center" }}>
-        Приложить фото для мастера
-        <input hidden type="file" accept="image/*,video/*" onChange={(e) => {
+        Приложить фото, аудио или видео
+        <input hidden type="file" accept="image/*,audio/*,video/*" onChange={(e) => {
           const file = e.target.files?.[0];
           if (!file) return;
           const body = new FormData();
           body.append("file", file);
-          body.append("kind", file.type.startsWith("video") ? "video" : "photo");
+          body.append("kind", file.type.startsWith("image/") ? "photo" : file.type.split("/")[0]);
           act(`/api/requests/${item.id}/media`, body);
         }} />
       </label>
@@ -511,7 +520,10 @@ function Profile({ user, onLogout }) {
   return (
     <>
       <h1>Профиль</h1>
-      <article className="card"><strong>{user.name}</strong><p className="muted">{user.login} · {user.phone || "телефон не указан"}</p><p className="muted">Роль: {user.role === "client" ? "клиент" : user.role === "master" ? "мастер" : "оператор"}</p></article>
+      <article className="card profile">
+        <span className="avatar">{(user.name || user.login).slice(0, 1).toUpperCase()}</span>
+        <div><strong>{user.name}</strong><p className="muted">{user.login} · {user.phone || "телефон не указан"}</p><p className="muted">Роль: {user.role === "client" ? "клиент" : user.role === "master" ? "мастер" : "оператор"}</p></div>
+      </article>
       <button className="btn ghost" type="button" onClick={onLogout}>Выйти</button>
     </>
   );
