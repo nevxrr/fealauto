@@ -8,12 +8,12 @@ import { money, STATUS } from "./status.js";
 
 import {
   ArrowLeft, ArrowUp, CarFront, ChevronDown, ClipboardList, Eye, EyeOff,
-  LockKeyhole, MessageCircle, Paperclip, Phone, Settings2, Sparkles, UserRound
+  House, LockKeyhole, Paperclip, Phone, Settings2, Sparkles, UserRound
 } from "lucide-react";
 
 const icons = {
   user: UserRound, phone: Phone, lock: LockKeyhole, eye: Eye, eyeoff: EyeOff,
-  chat: MessageCircle, car: CarFront, garage: CarFront, requests: ClipboardList,
+  home: House, car: CarFront, garage: CarFront, requests: ClipboardList,
   attach: Paperclip, spark: Sparkles, settings: Settings2, send: ArrowUp, down: ChevronDown
 };
 
@@ -123,7 +123,7 @@ function Shell({ user, children }) {
   const navigate = useNavigate();
   const location = useLocation();
   const items = user.role === "client"
-    ? [["/", "Чат", "chat"], ["/garage", "Гараж", "car"], ["/requests", "Заявки", "requests"]]
+    ? [["/", "Главная", "home"], ["/garage", "Гараж", "car"], ["/requests", "Заявки", "requests"]]
     : user.role === "master"
       ? [["/", "Заявки", "requests"], ["/garage", "Сервис", "garage"], ["/profile", "Профиль", "user"]]
       : [["/", "Очередь", "requests"], ["/garage", "Сервисы", "garage"], ["/profile", "Профиль", "user"]];
