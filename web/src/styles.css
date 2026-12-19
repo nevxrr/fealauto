@@ -22,11 +22,6 @@ button { cursor: pointer; }
 img { max-width: 100%; }
 button, a { -webkit-tap-highlight-color: transparent; }
 
-@keyframes rise {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: none; }
-}
-
 .logo { display: block; width: 211px; margin-bottom: 59px; }
 .logo.compact { width: 154px; margin: 0; }
 .login { background: white; }
@@ -277,7 +272,6 @@ h2 { font-size: 22px; }
   line-height: 1.45;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  animation: rise 220ms ease;
 }
 .bubble.user { align-self: flex-end; background: #d9f0ff; }
 .bubble.assistant { align-self: flex-start; background: #f4f6fa; }
@@ -576,13 +570,12 @@ h1 { font-size: clamp(22px, 6vw, 28px); }
   border-radius: 24px;
   padding: clamp(19px, 5vw, 30px);
   color: white;
-  animation: rise .35s ease;
 }
 .guide div { display: flex; align-items: center; gap: 7px; color: #7ebdff; font: 500 12px var(--display); }
 .guide .icon { color: currentColor; width: 19px; }
 .guide h1 { font-size: clamp(20px, 5.6vw, 28px); line-height: 1.28; margin: 14px 0 8px; text-wrap: balance; }
 .guide p { color: #d3dbe8; font-size: 15px; line-height: 1.5; margin: 0; max-width: 56ch; }
-.chat .examples { margin-top: auto; gap: 8px; padding-top: 14px; animation: rise .4s ease; }
+.chat .examples { margin-top: auto; gap: 8px; padding-top: 14px; }
 .examples button {
   background: #192136;
   color: white;
@@ -651,7 +644,7 @@ h1 { font-size: clamp(22px, 6vw, 28px); }
   .conversation .chat { padding: 10px 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .waves i, .screen, .guide, .chat .examples { animation: none; }
+  .waves i { animation: none; }
 }
 
 .conversation .composer[hidden] { display: none; }
