@@ -6,29 +6,31 @@ import { Navigate, Route, Routes, useLocation, useNavigate, useParams } from "re
 import { api, getToken, mediaUrl, setToken } from "./api.js";
 import { money, STATUS } from "./status.js";
 
-const PATHS = {
-  spark: <path d="M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z" />,
-  user: <><circle cx="12" cy="8" r="3.2" /><path d="M5.2 19c1.1-3.1 3.5-4.8 6.8-4.8s5.7 1.7 6.8 4.8" /></>,
-  lock: <><rect x="5" y="11" width="14" height="9" rx="2.2" /><path d="M8.2 11V8.2a3.8 3.8 0 0 1 7.6 0V11" /></>,
-  eye: <><path d="M2.5 12s3.4-6.2 9.5-6.2S21.5 12 21.5 12 18.1 18.2 12 18.2 2.5 12 2.5 12Z" /><circle cx="12" cy="12" r="2.5" /></>,
-  eyeoff: <><path d="M3 3l18 18" /><path d="M10.4 6.3A10 10 0 0 1 12 6.2c6.1 0 9.5 5.8 9.5 5.8a16 16 0 0 1-3.1 3.5" /><path d="M6.4 6.8C4 8.4 2.5 12 2.5 12s3.4 6.2 9.5 6.2c1.3 0 2.5-.3 3.6-.8" /></>,
-  home: <><path d="M4 11.2 12 4.5l8 6.7" /><path d="M6.5 10.5V19h11v-8.5" /></>,
-  garage: <><path d="M4 16.5h16" /><path d="M6.2 16.5 7.4 11h9.2l1.2 5.5" /><path d="M8 11 9.2 7.8h5.6L16 11" /><circle cx="8" cy="17.6" r="1.3" /><circle cx="16" cy="17.6" r="1.3" /></>,
-  requests: <><path d="M7 4.5h7.2L18.5 9v10.5H7z" /><path d="M14 4.5V9h4.5" /><path d="M9.5 13h5" /><path d="M9.5 16.2h3.4" /></>,
-  plus: <><path d="M12 6v12" /><path d="M6 12h12" /></>,
-  arrow: <><path d="M5 12h14" /><path d="M13 6l6 6-6 6" /></>,
-  photo: <><path d="M2 9q0-2 2-2h3l2-3h6l2 3h3q2 0 2 2v9q0 2-2 2H4q-2 0-2-2z"/><circle cx="12" cy="13" r="3.5"/></>,
-  audio: <><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M6 10v2a6 6 0 0 0 12 0v-2M12 18v4m-3 0h6"/></>,
-  video: <><rect x="3.5" y="7" width="12" height="10" rx="2" /><path d="m15.5 10.2 5-2.4v8.4l-5-2.4z" /></>,
-  car: <path d="M3 17h18v-5l-2-2-2-5H7l-2 5-2 2zM5 10h14M5 17v2m14-2v2M6 14h2m8 0h2"/> ,
+import {
+  ArrowLeft, ArrowUp, CarFront, ChevronDown, ClipboardList, Eye, EyeOff,
+  LockKeyhole, MessageCircle, Phone, Settings2, Sparkles, UserRound
+} from "lucide-react";
+
+const icons = {
+  user: UserRound, phone: Phone, lock: LockKeyhole, eye: Eye, eyeoff: EyeOff,
+  chat: MessageCircle, car: CarFront, garage: CarFront, requests: ClipboardList,
+  spark: Sparkles, settings: Settings2, send: ArrowUp, down: ChevronDown
 };
 
 function Icon({ name }) {
-  return (
-    <svg className="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      {PATHS[name] || null}
-    </svg>
-  );
+  const Glyph = icons[name];
+  return <Glyph className="icon" strokeWidth={1.8} aria-hidden="true" />;
+}
+
+function Back({ onClick }) {
+  const navigate = useNavigate();
+  function previous() {
+    if (window.history.state?.idx > 0) navigate(-1);
+    else navigate("/", { replace: true });
+  }
+  return <button className="back" type="button" onClick={onClick || previous}>
+    <ArrowLeft size={19} /> Назад
+  </button>;
 }
 
 function Logo({ compact = false }) {
@@ -47,6 +49,8 @@ function useSession() {
 
 function AuthScreen({ onAuth }) {
   const [mode, setMode] = useState("login");
+  const [credentials, setCredentials] = useState(false);
+  const personal = mode === "register" && !credentials;
   const [show, setShow] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -55,6 +59,13 @@ function AuthScreen({ onAuth }) {
 
   async function submit(event) {
     event.preventDefault();
+    if (personal) {
+      if (form.name.trim().length < 2 || /\d/.test(form.name)) return setError("Укажите имя без цифр");
+      if (form.phone.replace(/\D/g, "").length < 10) return setError("Проверьте номер телефона");
+      setCredentials(true);
+      setError("");
+      return;
+    }
     setBusy(true);
     setError("");
     try {
@@ -75,23 +86,33 @@ function AuthScreen({ onAuth }) {
         <form className="screen auth" onSubmit={submit}>
           <Logo />
           <div className="tabs">
-            <button type="button" className={mode === "login" ? "active" : ""} onClick={() => setMode("login")}>Вход</button>
-            <button type="button" className={mode === "register" ? "active" : ""} onClick={() => setMode("register")}>Регистрация</button>
+            <button type="button" className={mode === "login" ? "active" : ""} onClick={() => { setMode("login"); setCredentials(false); setError(""); }}>Вход</button>
+            <button type="button" className={mode === "register" ? "active" : ""} onClick={() => { setMode("register"); setCredentials(false); setError(""); }}>Регистрация</button>
           </div>
-          {mode === "register" && (
+          {mode === "register" && <>
+            <Back onClick={() => {
+              if (credentials) setCredentials(false);
+              else setMode("login");
+              setError("");
+            }} />
+            <h2>{personal ? "Контакты" : "Данные для входа"}</h2>
+          </>}
+          {personal && (
             <>
               <label className="field"><Icon name="user" /><input value={form.name} onChange={set("name")} placeholder="ФИО" autoComplete="name" /></label>
-              <label className="field"><Icon name="user" /><input value={form.phone} onChange={set("phone")} placeholder="Телефон" inputMode="tel" autoComplete="tel" /></label>
+              <label className="field"><Icon name="phone" /><input value={form.phone} onChange={set("phone")} placeholder="Телефон" inputMode="tel" autoComplete="tel" /></label>
             </>
           )}
-          <label className="field"><Icon name="user" /><input value={form.login} onChange={set("login")} placeholder="Логин" autoComplete="username" /></label>
+          {!personal && <>
+          <label className="field"><Icon name="user" /><input required value={form.login} onChange={set("login")} placeholder="Логин" autoComplete="username" /></label>
           <label className="field">
             <Icon name="lock" />
-            <input value={form.password} onChange={set("password")} placeholder="Пароль" type={show ? "text" : "password"} autoComplete={mode === "login" ? "current-password" : "new-password"} />
-            <button className="eye" type="button" onClick={() => setShow((value) => !value)} aria-label="Показать пароль"><Icon name={show ? "eye" : "eyeoff"} /></button>
+            <input required value={form.password} onChange={set("password")} placeholder="Пароль" type={show ? "text" : "password"} autoComplete={mode === "login" ? "current-password" : "new-password"} />
+            <button className="eye" type="button" onClick={() => setShow((value) => !value)} aria-label={show ? "Скрыть пароль" : "Показать пароль"}><Icon name={show ? "eye" : "eyeoff"} /></button>
           </label>
+          </>}
           {error && <p className="error">{error}</p>}
-          <button className="btn" disabled={busy}>{busy ? "Подождите…" : mode === "login" ? "Войти" : "Зарегистрироваться"}</button>
+          <button className="btn" disabled={busy}>{busy ? "Подождите…" : mode === "login" ? "Войти" : personal ? "Продолжить" : "Зарегистрироваться"}</button>
         </form>
       </main>
     </div>
@@ -102,7 +123,7 @@ function Shell({ user, children }) {
   const navigate = useNavigate();
   const location = useLocation();
   const items = user.role === "client"
-    ? [["/", "Главная", "home"], ["/garage", "Гараж", "car"], ["/requests", "Заявки", "requests"]]
+    ? [["/", "Чат", "chat"], ["/garage", "Гараж", "car"], ["/requests", "Заявки", "requests"]]
     : user.role === "master"
       ? [["/", "Заявки", "requests"], ["/garage", "Сервис", "garage"], ["/profile", "Профиль", "user"]]
       : [["/", "Очередь", "requests"], ["/garage", "Сервисы", "garage"], ["/profile", "Профиль", "user"]];
@@ -112,86 +133,41 @@ function Shell({ user, children }) {
       <div className={path === "/" && user.role === "client" ? "phone client-home" : "phone"}>
         <header className="topbar">
           <Logo compact />
-          <button className="quiet" type="button" onClick={() => navigate("/profile")}>
+          <button className="quiet" type="button" onClick={() => path !== "/profile" && navigate("/profile")}>
             <Icon name="user" /> Профиль
           </button>
         </header>
         <nav className="nav">
           {items.map(([to, label, icon]) => (
-            <button key={to} className={path === to || (to !== "/" && path.startsWith(to)) ? "active" : ""} onClick={() => navigate(to)}>
+            <button key={to} className={path === to || (to !== "/" && path.startsWith(to)) ? "active" : ""} onClick={() => path !== to && navigate(to)}>
               <span><Icon name={icon} /></span>
               {label}
             </button>
           ))}
           {user.role === "client" && (
-            <button className={path === "/profile" ? "account-link active" : "account-link"}
-              aria-label="Профиль" onClick={() => navigate("/profile")}>
+            <button className={path.startsWith("/profile") ? "account-link active" : "account-link"}
+              aria-label="Профиль" onClick={() => path !== "/profile" && navigate("/profile")}>
               {(user.name || user.login || "П")[0].toUpperCase()}
             </button>
           )}
         </nav>
-        <main className="screen" key={path}>{children}</main>
+        {user.role === "client" && <main className="conversation" hidden={path !== "/"}>
+          <NewRequest user={user} active={path === "/"} />
+        </main>}
+        {(path !== "/" || user.role !== "client") && (
+          <main className="screen" key={path}>
+            {path !== "/" && !path.startsWith("/garage") && <Back />}
+            {children}
+          </main>
+        )}
       </div>
     </div>
   );
 }
 
-function Home({ user }) {
-  const navigate = useNavigate();
+function StaffHome({ user }) {
   const [requests, setRequests] = useState([]);
-  const [cars, setCars] = useState([]);
-  useEffect(() => {
-    api("/api/requests").then(setRequests).catch(() => {});
-    if (user.role === "client") api("/api/cars").then(setCars).catch(() => {});
-  }, [user.role]);
-
-  if (user.role !== "client") return <StaffHome user={user} requests={requests} />;
-
-  const car = cars[0];
-  return (
-    <>
-      <section className="hero">
-        <div className="kicker">
-          <span><Icon name="spark" />ИИ-АССИСТЕНТ</span>
-          01 / ЗАЯВКА
-        </div>
-        <h2>Что случилось<br />с автомобилем?</h2>
-        <p>Опишите поломку и приложите материалы. ИИ задаст уточняющие вопросы и соберёт заявку для сервиса.</p>
-        <div className="formats">
-          <span><Icon name="photo" />Фото</span>
-          <span><Icon name="audio" />Аудио</span>
-          <span><Icon name="video" />Видео</span>
-        </div>
-        <button className="btn" onClick={() => navigate("/new")}>Начать заявку <Icon name="arrow" /></button>
-      </section>
-      <div className="dashboard"><section>
-      <h2 className="section-title">Мой гараж</h2>
-      <button className="tile" type="button" onClick={() => navigate("/garage")}>
-        <span className="glyph"><Icon name="car" /></span>
-        <span>
-          <strong>{car ? `${car.brand} ${car.model}` : "Добавить автомобиль"}</strong>
-          <p className="muted">{car ? `${car.year}${car.plate ? ` · ${car.plate}` : ""}` : "Укажите марку, модель и год"}</p>
-        </span>
-        <span className="plus"><Icon name="plus" /></span>
-      </button>
-      </section><section>
-      <h2 className="section-title">Мои заявки</h2>
-      {requests.length === 0 && (
-        <button className="tile" type="button" onClick={() => navigate("/requests")}>
-          <span className="glyph"><Icon name="requests" /></span>
-          <span>
-            <strong>Заявок пока нет</strong>
-            <p className="muted">Здесь появятся ваши заявки на ремонт</p>
-          </span>
-        </button>
-      )}
-      {requests.slice(0, 3).map((item) => <RequestCard key={item.id} item={item} />)}
-      </section></div>
-    </>
-  );
-}
-
-function StaffHome({ user, requests }) {
+  useEffect(() => { api("/api/requests").then(setRequests).catch(() => {}); }, []);
   return (
     <>
       <h1>{user.role === "master" ? "Заявки сервиса" : "Очередь оператора"}</h1>
@@ -212,53 +188,81 @@ function RequestCard({ item }) {
   );
 }
 
+const carFields = [
+  ["brand", "Марка", "Например, Toyota"],
+  ["model", "Модель", "Например, Camry"],
+  ["year", "Год выпуска", "ГГГГ"],
+  ["plate", "Госномер", "Необязательно"],
+  ["vin", "VIN", "Необязательно"]
+];
+
 function Garage({ user }) {
   const [cars, setCars] = useState([]);
   const [shops, setShops] = useState([]);
-  const [form, setForm] = useState({ brand: "", model: "", year: "2018", plate: "", vin: "" });
+  const [form, setForm] = useState({});
   const [error, setError] = useState("");
-  const load = () => {
-    if (user.role === "client") api("/api/cars").then(setCars);
-    api("/api/workshops").then(setShops).catch(() => {});
-  };
-  useEffect(() => { load(); }, [user.role]);
+  const [busy, setBusy] = useState(false);
+  const [details, setDetails] = useState(false);
+  const navigate = useNavigate();
+  const location = useLocation();
+  const fromChat = location.state?.fromChat;
+  useEffect(() => {
+    const client = user.role === "client";
+    api(client ? "/api/cars" : "/api/workshops")
+      .then(client ? setCars : setShops).catch(err => setError(err.message));
+  }, [user.role]);
 
   async function add(event) {
     event.preventDefault();
+    if (busy) return;
     setError("");
+    if (!details) {
+      if (!form.brand?.trim() || !form.model?.trim()) return setError("Укажите марку и модель");
+      setDetails(true);
+      return;
+    }
+    setBusy(true);
     try {
-      await api("/api/cars", { method: "POST", body: JSON.stringify({ ...form, year: Number(form.year) }) });
-      setForm({ brand: "", model: "", year: "2018", plate: "", vin: "" });
-      load();
+      const car = await api("/api/cars", {
+        method: "POST", body: JSON.stringify({ ...form, year: Number(form.year) })
+      });
+      if (fromChat) {
+        navigate(-1);
+        return;
+      }
+      setCars(rows => [car, ...rows]);
+      setForm({});
+      setDetails(false);
     } catch (err) { setError(err.message); }
-  }
-
-  if (user.role !== "client") {
-    return (
-      <>
-        <h1>Партнёрские сервисы</h1>
-        {shops.map((shop) => <article className="card" key={shop.id}><strong>{shop.name}</strong><p className="muted">{shop.area} · {shop.services}</p><p>{shop.phone}</p></article>)}
-      </>
-    );
+    finally { setBusy(false); }
   }
 
   return (
     <>
-      <h1>Гараж</h1>
-      {cars.map((car) => (
+      <Back onClick={details ? () => { setDetails(false); setError(""); } : undefined} />
+      <h1>{user.role === "client" ? "Гараж" : "Партнёрские сервисы"}</h1>
+      {shops.map(shop => <article className="card" key={shop.id}>
+        <strong>{shop.name}</strong><p className="muted">{shop.area} · {shop.services}</p><p>{shop.phone}</p>
+      </article>)}
+      {!details && !fromChat && cars.map(car => (
         <article className="tile" key={car.id}>
           <span className="glyph"><Icon name="car" /></span>
-          <span><strong>{car.brand} {car.model}</strong><p className="muted">{car.year} · {car.plate || "номер не указан"}</p></span>
+          <span><strong>{car.brand} {car.model}</strong><p className="muted">{[car.year, car.plate].filter(Boolean).join(" · ")}</p></span>
         </article>
       ))}
-      <form onSubmit={add}>
-        <h2>Добавить автомобиль</h2>
-        {["brand", "model", "year", "plate", "vin"].map((key) => (
-          <label className="field" key={key}><input value={form[key]} onChange={(e) => setForm({ ...form, [key]: e.target.value })} placeholder={{ brand: "Марка", model: "Модель", year: "Год", plate: "Госномер", vin: "VIN, если есть" }[key]} /></label>
+      {user.role === "client" && <form className="card vehicle-form" onSubmit={add}>
+        <h2>{details ? "Данные автомобиля" : "Добавить автомобиль"}</h2>
+        <p className="muted">{details ? form.brand + " " + form.model : "Шаг 1 из 2"}</p>
+        {(details ? carFields.slice(3) : carFields.slice(0, 3)).map(([key, title, placeholder]) => (
+          <label key={key}>{title}
+            <input value={form[key] || ""} placeholder={placeholder} required={!details}
+              {...(key === "year" ? { type: "number", min: 1970, max: 2027, inputMode: "numeric" } : {})}
+              onChange={e => setForm({ ...form, [key]: e.target.value })} />
+          </label>
         ))}
-        {error && <p className="error">{error}</p>}
-        <button className="btn">Сохранить</button>
-      </form>
+        <button className="btn" disabled={busy}>{details ? "Сохранить" : "Продолжить"}</button>
+      </form>}
+      {error && <p className="error" role="alert">{error}</p>}
     </>
   );
 }
@@ -283,26 +287,42 @@ function Requests() {
   );
 }
 
-function NewRequest({ user }) {
+function NewRequest({ user, active }) {
   const hintsEnabled = localStorage.getItem("repair-hints:" + user.login) !== "off";
   const navigate = useNavigate();
   const [cars, setCars] = useState([]);
   const [carId, setCarId] = useState("");
+  const selectedCar = cars.find(car => String(car.id) === carId);
+  const beforeAdd = useRef(null);
   const [text, setText] = useState("");
   const [messages, setMessages] = useState([]);
   const [draft, setDraft] = useState(null);
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  useEffect(() => { api("/api/cars").then((rows) => { setCars(rows); if (rows[0]) setCarId(String(rows[0].id)); }).catch(() => {}); }, []);
+  useEffect(() => {
+    if (!active) return;
+    let cancelled = false;
+    api("/api/cars").then(rows => {
+      if (cancelled) return;
+      setCars(rows);
+      const added = beforeAdd.current && rows.find(car => !beforeAdd.current.has(car.id));
+      beforeAdd.current = null;
+      setCarId(id => {
+        if (added) return String(added.id);
+        return rows.some(car => String(car.id) === id) ? id : String(rows[0]?.id || "");
+      });
+    }).catch(() => { if (!cancelled) setError("Не удалось загрузить гараж"); });
+    return () => { cancelled = true; };
+  }, [active]);
 
   const chat = useRef(null);
   const input = useRef(null);
   const [thinking, setThinking] = useState(false);
 
   useEffect(() => {
-    chat.current.scrollTop = chat.current.scrollHeight;
-  }, [messages, busy]);
+    if (active) chat.current.scrollTop = messages.length ? chat.current.scrollHeight : 0;
+  }, [messages, busy, active]);
 
   async function send(event) {
     event.preventDefault();
@@ -334,7 +354,11 @@ function NewRequest({ user }) {
     setError("");
     try {
       const created = await api("/api/requests", { method: "POST", body: JSON.stringify({ carId: Number(carId) || null, draft: { ...(draft || {}), symptoms: symptoms || draft?.symptoms || messages.filter((m) => m.role === "user").map((m) => m.content).join("\n"), title: draft?.title || "Заявка на ремонт" }, messages }) });
-      navigate(`/requests/${created.id}`);
+      setMessages([]);
+      setText("");
+      setDraft(null);
+      setReady(false);
+      if (window.location.hash === "#/" || !window.location.hash) navigate(`/requests/${created.id}`);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -344,25 +368,14 @@ function NewRequest({ user }) {
 
   return (
     <>
-      <div className="chat-heading">
-        <button className="back" type="button" onClick={() => navigate("/")}>Назад</button>
-        <h1>Новая заявка</h1>
-      </div>
-      <p className="hint">Фото, аудио и видео можно приложить после создания заявки.</p>
-      <label className="field select">
-        <Icon name="car" />
-        <select value={carId} onChange={(e) => setCarId(e.target.value)}>
-          <option value="">Автомобиль не выбран</option>
-          {cars.map((car) => <option key={car.id} value={car.id}>{car.brand} {car.model}, {car.year}</option>)}
-        </select>
-      </label>
+      <div className="waves" aria-hidden="true"><i /><i /></div>
       <div className="chat" ref={chat} role="log" aria-label="Диалог с ассистентом">
-        {!messages.length && <div className="greeting">
-          <Logo compact />
-          <h2>Что случилось?</h2>
-          <p>Опишите проблему с автомобилем</p>
-        </div>}
-        <div className="bubble assistant intro">Что вас беспокоит? Расскажите, когда появляется проблема и как она проявляется.</div>
+        {!messages.length && <section className="guide">
+          <div><Icon name="spark" /> FEAL Ассистент</div>
+          <h1>Что случилось с автомобилем?</h1>
+          <p>Расскажите, что заметили и когда. Я задам уточняющие вопросы и подготовлю заявку в сервис.</p>
+        </section>}
+        {error && !messages.length && <p className="error" role="alert">{error}</p>}
         {hintsEnabled && !messages.length && <div className="examples">
           {["Стук в подвеске", "Бьёт руль при торможении", "Не заводится двигатель"].map(example =>
             <button type="button" key={example} onClick={() => {
@@ -373,7 +386,7 @@ function NewRequest({ user }) {
         </div>}
         {messages.map((item, index) => <div key={index} className={`bubble ${item.role}`}>{item.content}</div>)}
         {thinking && <div className="thinking" role="status">Ассистент думает<i /><i /><i /></div>}
-      {draft && ready && (
+      {draft && ready && !thinking && (
         <article className="card">
           <span className="badge warn">Предварительная оценка</span>
           <h3>{draft.probableCause || "Нужен осмотр"}</h3>
@@ -382,18 +395,32 @@ function NewRequest({ user }) {
           <p className="hint">{draft.disclaimer}</p>
         </article>
       )}
-      {error && <p className="error">{error}</p>}
-      {ready && <button className="btn" disabled={busy} onClick={() => createFrom()}>Отправить заявку в сервис</button>}
+      {error && messages.length > 0 && <p className="error" role="alert">{error}</p>}
+      {ready && !thinking && <button className="btn" disabled={busy} onClick={() => createFrom()}>Отправить заявку в сервис</button>}
       {!busy && !ready && messages.some((item) => item.role === "user") && (
         <button className="btn ghost" disabled={busy} onClick={() => {
           const symptoms = messages.filter((item) => item.role === "user").map((item) => item.content).join("\n");
-          setDraft({ title: "Заявка на ремонт", symptoms, category: "diagnostics", probableCause: "", node: "", urgency: "обычная" });
           createFrom(symptoms);
         }}>Передать мастеру без уточнений</button>
       )}
       </div>
       <form className="composer field" onSubmit={send}>
-        <textarea ref={input} rows={2} value={text} readOnly={busy}
+        <label className="car-choice">
+          <Icon name="car" />
+          <span>{selectedCar ? selectedCar.brand + " " + selectedCar.model : "Автомобиль"}</span>
+          <Icon name="down" />
+          <select disabled={busy} aria-label="Автомобиль" value={carId} onChange={e => {
+            if (e.target.value === "add") {
+              beforeAdd.current = new Set(cars.map(car => car.id));
+              navigate("/garage", { state: { fromChat: true } });
+            } else setCarId(e.target.value);
+          }}>
+            <option value="" disabled>Выберите автомобиль</option>
+            {cars.map(car => <option key={car.id} value={car.id}>{car.brand} {car.model}, {car.year}</option>)}
+            <option value="add">Добавить автомобиль</option>
+          </select>
+        </label>
+        <textarea ref={input} rows={1} value={text} readOnly={busy}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && window.matchMedia("(pointer:fine)").matches) {
@@ -402,7 +429,7 @@ function NewRequest({ user }) {
             }
           }}
           aria-label="Сообщение" placeholder="Опишите симптомы…" />
-        <button className="btn" aria-label="Отправить" disabled={busy || !text.trim()}><Icon name="arrow" /></button>
+        <button className="btn" aria-label="Отправить" disabled={busy || !text.trim()}><Icon name="send" /></button>
       </form>
     </>
   );
@@ -410,7 +437,6 @@ function NewRequest({ user }) {
 
 function RequestDetail({ user }) {
   const { id } = useParams();
-  const navigate = useNavigate();
   const [item, setItem] = useState(null);
   const [shops, setShops] = useState([]);
   const [error, setError] = useState("");
@@ -441,7 +467,7 @@ function RequestDetail({ user }) {
   return (
     <>
       <div className="detail-head">
-        <button className="back" type="button" onClick={() => navigate("/requests")}>К заявкам</button>
+
         <span className="badge">{STATUS[item.status] || item.status}</span>
       </div>
       <h1>{item.title}</h1>
@@ -532,7 +558,8 @@ function RequestDetail({ user }) {
 
 function Profile({ user, onLogout }) {
   const navigate = useNavigate();
-  const [panel, setPanel] = useState("");
+  const { section } = useParams();
+  const panel = section === "settings" ? "Настройки" : section === "details" ? "Личные данные" : "";
   const key = "repair-hints:" + user.login;
   const [hints, setHints] = useState(() => localStorage.getItem(key) !== "off");
   const name = user.name || user.login || "Пользователь";
@@ -540,11 +567,10 @@ function Profile({ user, onLogout }) {
   return (
     <div className="account">
       <h1>
-        {panel && <button aria-label="Назад" onClick={() => setPanel("")}><Icon name="arrow" /></button>}
         {panel || "Профиль"}
       </h1>
       {!panel && <>
-        <button className="card profile" onClick={() => setPanel("Личные данные")}>
+        <button className="card profile" onClick={() => navigate("/profile/details")}>
           {avatar}
           <span><strong>{name}</strong><small>{user.phone || user.login}</small></span>
         </button>
@@ -553,11 +579,11 @@ function Profile({ user, onLogout }) {
           <button onClick={() => navigate("/requests")}><Icon name="requests" />Мои заявки</button>
         </div>}
         <div className="card">
-          <button onClick={() => setPanel("Личные данные")}>
+          <button onClick={() => navigate("/profile/details")}>
             <Icon name="user" /><span>Профиль<small>Имя, телефон, логин</small></span>
           </button>
-          <button onClick={() => setPanel("Настройки")}>
-            <Icon name="spark" /><span>Настройки<small>Подсказки в чате</small></span>
+          <button onClick={() => navigate("/profile/settings")}>
+            <Icon name="settings" /><span>Настройки<small>Подсказки в чате</small></span>
           </button>
         </div>
         <button className="card logout" onClick={onLogout}>Выйти</button>
@@ -591,12 +617,12 @@ export default function App() {
   return (
     <Shell user={user}>
       <Routes>
-        <Route path="/" element={<Home user={user} />} />
+        <Route path="/" element={<StaffHome user={user} />} />
         <Route path="/garage" element={<Garage user={user} />} />
         <Route path="/requests" element={<Requests />} />
         <Route path="/requests/:id" element={<RequestDetail user={user} />} />
-        <Route path="/new" element={user.role === "client" ? <NewRequest user={user} /> : <Navigate to="/" />} />
-        <Route path="/profile" element={<Profile user={user} onLogout={logout} />} />
+        <Route path="/new" element={<Navigate to="/" replace />} />
+        <Route path="/profile/:section?" element={<Profile user={user} onLogout={logout} />} />
         <Route path="*" element={<Navigate to="/" />} />
       </Routes>
     </Shell>
