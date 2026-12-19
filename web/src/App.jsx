@@ -1,19 +1,34 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Navigate, Route, Routes, useLocation, useNavigate, useParams } from "react-router-dom";
 import { api, getToken, mediaUrl, setToken } from "./api.js";
 import { money, STATUS } from "./status.js";
 
+const PATHS = {
+  user: <><circle cx="12" cy="8" r="3.2" /><path d="M5.2 19c1.1-3.1 3.5-4.8 6.8-4.8s5.7 1.7 6.8 4.8" /></>,
+  lock: <><rect x="5" y="11" width="14" height="9" rx="2.2" /><path d="M8.2 11V8.2a3.8 3.8 0 0 1 7.6 0V11" /></>,
+  eye: <><path d="M2.5 12s3.4-6.2 9.5-6.2S21.5 12 21.5 12 18.1 18.2 12 18.2 2.5 12 2.5 12Z" /><circle cx="12" cy="12" r="2.5" /></>,
+  eyeoff: <><path d="M3 3l18 18" /><path d="M10.4 6.3A10 10 0 0 1 12 6.2c6.1 0 9.5 5.8 9.5 5.8a16 16 0 0 1-3.1 3.5" /><path d="M6.4 6.8C4 8.4 2.5 12 2.5 12s3.4 6.2 9.5 6.2c1.3 0 2.5-.3 3.6-.8" /></>,
+  home: <><path d="M4 11.2 12 4.5l8 6.7" /><path d="M6.5 10.5V19h11v-8.5" /></>,
+  garage: <><path d="M4 16.5h16" /><path d="M6.2 16.5 7.4 11h9.2l1.2 5.5" /><path d="M8 11 9.2 7.8h5.6L16 11" /><circle cx="8" cy="17.6" r="1.3" /><circle cx="16" cy="17.6" r="1.3" /></>,
+  requests: <><path d="M7 4.5h7.2L18.5 9v10.5H7z" /><path d="M14 4.5V9h4.5" /><path d="M9.5 13h5" /><path d="M9.5 16.2h3.4" /></>,
+  plus: <><path d="M12 6v12" /><path d="M6 12h12" /></>,
+  arrow: <><path d="M5 12h14" /><path d="M13 6l6 6-6 6" /></>,
+  photo: <><rect x="4" y="6" width="16" height="13" rx="2.2" /><circle cx="9" cy="11" r="1.4" /><path d="m8 16 3.2-3.2 2.2 2.2 2-2 2.6 3" /></>,
+  audio: <><path d="M12 4.8v9.2" /><path d="M8.4 8.2a4.4 4.4 0 0 0 0 6.2" /><path d="M15.6 8.2a4.4 4.4 0 0 1 0 6.2" /><path d="M6 18.2h12" /></>,
+  video: <><rect x="3.5" y="7" width="12" height="10" rx="2" /><path d="m15.5 10.2 5-2.4v8.4l-5-2.4z" /></>,
+  car: <><path d="M4.5 15.5h15" /><path d="M6.4 15.5 7.6 10h8.8l1.2 5.5" /><circle cx="8.2" cy="16.6" r="1.2" /><circle cx="15.8" cy="16.6" r="1.2" /></>,
+};
+
 function Icon({ name }) {
-  const common = { className: "icon", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "1.8" };
-  if (name === "user") return <svg {...common}><circle cx="12" cy="8" r="3.2" /><path d="M5 19c1-3.2 3.4-5 7-5s6 1.8 7 5" /></svg>;
-  if (name === "lock") return <svg {...common}><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>;
-  if (name === "eye") return <svg {...common}><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z" /><circle cx="12" cy="12" r="2.4" /></svg>;
-  if (name === "eyeoff") return <svg {...common}><path d="M3 3l18 18" /><path d="M10.6 6.2A10 10 0 0 1 12 6c6.5 0 10 6 10 6a16 16 0 0 1-3.2 3.6" /><path d="M6.1 6.7C3.8 8.3 2 12 2 12s3.5 6 10 6c1.4 0 2.7-.3 3.8-.8" /></svg>;
-  return null;
+  return (
+    <svg className="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {PATHS[name] || null}
+    </svg>
+  );
 }
 
-function Logo() {
-  return <div className="logo"><span>FEAL</span>EXPERT</div>;
+function Logo({ compact = false }) {
+  return <div className={compact ? "logo compact" : "logo"}><span>FEAL</span>EXPERT</div>;
 }
 
 function useSession() {
@@ -52,9 +67,14 @@ function AuthScreen({ onAuth }) {
 
   return (
     <div className="page">
-      <main className="phone">
-        <form className="screen auth" onSubmit={submit}>
+      <main className="login">
+        <aside className="cover">
           <Logo />
+          <h1>Ремонт автомобиля<br />под контролем</h1>
+          <p>От первого вопроса до согласования сметы и приёмки работ.</p>
+        </aside>
+        <form className="screen auth" onSubmit={submit}>
+          <h2>{mode === "login" ? "Вход в кабинет" : "Создать аккаунт"}</h2>
           <div className="tabs">
             <button type="button" className={mode === "login" ? "active" : ""} onClick={() => setMode("login")}>Вход</button>
             <button type="button" className={mode === "register" ? "active" : ""} onClick={() => setMode("register")}>Регистрация</button>
@@ -62,7 +82,7 @@ function AuthScreen({ onAuth }) {
           {mode === "register" && (
             <>
               <label className="field"><Icon name="user" /><input value={form.name} onChange={set("name")} placeholder="ФИО" autoComplete="name" /></label>
-              <label className="field"><input value={form.phone} onChange={set("phone")} placeholder="Телефон" inputMode="tel" autoComplete="tel" /></label>
+              <label className="field"><Icon name="user" /><input value={form.phone} onChange={set("phone")} placeholder="Телефон" inputMode="tel" autoComplete="tel" /></label>
             </>
           )}
           <label className="field"><Icon name="user" /><input value={form.login} onChange={set("login")} placeholder="Логин" autoComplete="username" /></label>
@@ -72,38 +92,40 @@ function AuthScreen({ onAuth }) {
             <button className="eye" type="button" onClick={() => setShow((value) => !value)} aria-label="Показать пароль"><Icon name={show ? "eye" : "eyeoff"} /></button>
           </label>
           {error && <p className="error">{error}</p>}
-          <button className="btn" disabled={busy}>{mode === "login" ? "Войти" : "Зарегистрироваться"}</button>
-          <p className="hint">Демо: demo / demo123, мастер master / master123, оператор operator / operator123.</p>
+          <button className="btn" disabled={busy}>{busy ? "Подождите…" : mode === "login" ? "Войти" : "Зарегистрироваться"}</button>
         </form>
       </main>
     </div>
   );
 }
 
-function Shell({ user, onLogout, children }) {
+function Shell({ user, children }) {
   const navigate = useNavigate();
   const location = useLocation();
   const items = user.role === "client"
-    ? [["/", "Главная"], ["/garage", "Гараж"], ["/requests", "Заявки"]]
+    ? [["/", "Главная", "home"], ["/garage", "Гараж", "garage"], ["/requests", "Заявки", "requests"]]
     : user.role === "master"
-      ? [["/", "Заявки"], ["/garage", "Сервис"], ["/profile", "Профиль"]]
-      : [["/", "Очередь"], ["/garage", "Сервисы"], ["/profile", "Профиль"]];
+      ? [["/", "Заявки", "requests"], ["/garage", "Сервис", "garage"], ["/profile", "Профиль", "user"]]
+      : [["/", "Очередь", "requests"], ["/garage", "Сервисы", "garage"], ["/profile", "Профиль", "user"]];
   const path = location.pathname;
   return (
     <div className="page">
       <div className="phone">
-        <div className="screen">
-          <div className="topbar">
-            <Logo />
-            <button className="btn ghost" style={{ width: "auto", minHeight: 40, padding: "0 14px", margin: 0 }} onClick={onLogout}>Выйти</button>
-          </div>
-          {children}
-        </div>
+        <header className="topbar">
+          <Logo compact />
+          <button className="quiet" type="button" onClick={() => navigate("/profile")}>
+            <Icon name="user" /> Профиль
+          </button>
+        </header>
         <nav className="nav">
-          {items.map(([to, label]) => (
-            <button key={to} className={path === to ? "active" : ""} onClick={() => navigate(to)}>{label}</button>
+          {items.map(([to, label, icon]) => (
+            <button key={to} className={path === to || (to !== "/" && path.startsWith(to)) ? "active" : ""} onClick={() => navigate(to)}>
+              <Icon name={icon} />
+              {label}
+            </button>
           ))}
         </nav>
+        <main className="screen" key={path}>{children}</main>
       </div>
     </div>
   );
@@ -120,20 +142,38 @@ function Home({ user }) {
 
   if (user.role !== "client") return <StaffHome user={user} requests={requests} />;
 
+  const car = cars[0];
   return (
     <>
       <section className="hero">
-        <div className="kicker"><span>ИИ-АССИСТЕНТ</span><span>01 / ЗАЯВКА</span></div>
+        <div className="kicker">ИИ-АССИСТЕНТ</div>
         <h2>Что случилось с автомобилем?</h2>
-        <p>Опишите поломку и приложите материалы. ИИ задаст уточняющие вопросы и соберёт заявку для сервиса. Фото смотрит мастер, а не модель.</p>
-        <div className="chips"><span className="chip">Текст</span><span className="chip">Фото мастеру</span></div>
-        <button className="btn" onClick={() => navigate("/new")}>Начать заявку</button>
+        <p>Опишите симптомы. Ассистент задаст уточняющие вопросы и подготовит заявку для сервиса.</p>
+        <button className="btn" onClick={() => navigate("/new")}>Начать заявку <Icon name="arrow" /></button>
       </section>
-      <div className="row"><h2>Мой гараж</h2><button className="btn ghost" style={{ width: "auto", minHeight: 40, margin: 0, padding: "0 12px" }} onClick={() => navigate("/garage")}>Открыть</button></div>
-      {cars[0] ? <article className="card"><strong>{cars[0].brand} {cars[0].model}</strong><p className="muted">{cars[0].year} · {cars[0].plate || "без номера"}</p></article> : <article className="card"><strong>Добавить автомобиль</strong><p className="muted">Укажите марку, модель и год</p></article>}
-      <h2>Мои заявки</h2>
-      {requests.length === 0 && <article className="card"><strong>Заявок пока нет</strong><p className="muted">Здесь появятся ваши заявки на ремонт</p></article>}
+      <div className="dashboard"><section>
+      <h2 className="section-title">Мой гараж</h2>
+      <button className="tile" type="button" onClick={() => navigate("/garage")}>
+        <span className="glyph"><Icon name="car" /></span>
+        <span>
+          <strong>{car ? `${car.brand} ${car.model}` : "Добавить автомобиль"}</strong>
+          <p className="muted">{car ? `${car.year}${car.plate ? ` · ${car.plate}` : ""}` : "Укажите марку, модель и год"}</p>
+        </span>
+        <span className="plus"><Icon name="plus" /></span>
+      </button>
+      </section><section>
+      <h2 className="section-title">Мои заявки</h2>
+      {requests.length === 0 && (
+        <button className="tile" type="button" onClick={() => navigate("/requests")}>
+          <span className="glyph"><Icon name="requests" /></span>
+          <span>
+            <strong>Заявок пока нет</strong>
+            <p className="muted">Здесь появятся ваши заявки на ремонт</p>
+          </span>
+        </button>
+      )}
       {requests.slice(0, 3).map((item) => <RequestCard key={item.id} item={item} />)}
+      </section></div>
     </>
   );
 }
@@ -192,7 +232,12 @@ function Garage({ user }) {
   return (
     <>
       <h1>Гараж</h1>
-      {cars.map((car) => <article className="card" key={car.id}><strong>{car.brand} {car.model}</strong><p className="muted">{car.year} · {car.plate || "номер не указан"}</p></article>)}
+      {cars.map((car) => (
+        <article className="tile" key={car.id}>
+          <span className="glyph"><Icon name="car" /></span>
+          <span><strong>{car.brand} {car.model}</strong><p className="muted">{car.year} · {car.plate || "номер не указан"}</p></span>
+        </article>
+      ))}
       <form onSubmit={add}>
         <h2>Добавить автомобиль</h2>
         {["brand", "model", "year", "plate", "vin"].map((key) => (
@@ -211,7 +256,15 @@ function Requests() {
   return (
     <>
       <h1>Заявки</h1>
-      {items.length === 0 && <article className="card">Заявок пока нет</article>}
+      {items.length === 0 && (
+        <article className="tile">
+          <span className="glyph"><Icon name="requests" /></span>
+          <span>
+            <strong>Заявок пока нет</strong>
+            <p className="muted">Здесь появятся ваши заявки на ремонт</p>
+          </span>
+        </article>
+      )}
       {items.map((item) => <RequestCard key={item.id} item={item} />)}
     </>
   );
@@ -229,10 +282,18 @@ function NewRequest() {
   const [error, setError] = useState("");
   useEffect(() => { api("/api/cars").then((rows) => { setCars(rows); if (rows[0]) setCarId(String(rows[0].id)); }).catch(() => {}); }, []);
 
+  const chat = useRef(null);
+  const input = useRef(null);
+  const thinking = busy && messages.at(-1)?.role === "user";
+
+  useEffect(() => {
+    chat.current.scrollTop = chat.current.scrollHeight;
+  }, [messages, busy]);
+
   async function send(event) {
     event.preventDefault();
     const content = text.trim();
-    if (!content) return;
+    if (busy || !content) return;
     const next = [...messages, { role: "user", content }];
     setMessages(next);
     setText("");
@@ -244,14 +305,12 @@ function NewRequest() {
       setDraft(answer.draft);
       setReady(Boolean(answer.ready));
     } catch (err) {
-      setError(err.message);
+      setMessages(messages);
+      setText(content);
+      setError("Не удалось получить ответ. Попробуйте ещё раз.");
     } finally {
       setBusy(false);
     }
-  }
-
-  async function create() {
-    await createFrom();
   }
 
   async function createFrom(symptoms) {
@@ -269,20 +328,32 @@ function NewRequest() {
 
   return (
     <>
+      <button className="back" type="button" onClick={() => navigate("/")}>Назад</button>
       <h1>Новая заявка</h1>
       <p className="hint">ИИ уточняет симптомы и собирает заявку. Это не окончательный диагноз.</p>
-      <label className="field">
+      <label className="field select">
+        <Icon name="car" />
         <select value={carId} onChange={(e) => setCarId(e.target.value)}>
           <option value="">Автомобиль не выбран</option>
           {cars.map((car) => <option key={car.id} value={car.id}>{car.brand} {car.model}, {car.year}</option>)}
         </select>
       </label>
-      <div className="chat">
+      <div className="chat" ref={chat} role="log" aria-label="Диалог с ассистентом">
+        <div className="bubble assistant">Что вас беспокоит? Расскажите, когда появляется проблема и как она проявляется.</div>
+        {!messages.length && <div className="examples">
+          {["Стук в подвеске", "Бьёт руль при торможении", "Не заводится двигатель"].map(example =>
+            <button type="button" key={example} onClick={() => {
+              setText(example);
+              input.current.focus();
+            }}>{example}</button>
+          )}
+        </div>}
         {messages.map((item, index) => <div key={index} className={`bubble ${item.role}`}>{item.content}</div>)}
+        {thinking && <div className="thinking" role="status">Ассистент думает<i /><i /><i /></div>}
       </div>
       {draft && ready && (
         <article className="card">
-          <span className="badge warn">Не окончательно</span>
+          <span className="badge warn">Предварительная оценка</span>
           <h3>{draft.probableCause || "Нужен осмотр"}</h3>
           <p className="muted">Узел: {draft.node || "уточнит мастер"}</p>
           <p className="price">{draft.priceLabel}</p>
@@ -290,17 +361,25 @@ function NewRequest() {
         </article>
       )}
       {error && <p className="error">{error}</p>}
-      <form onSubmit={send}>
-        <label className="field"><textarea value={text} onChange={(e) => setText(e.target.value)} placeholder="Например: при торможении бьёт руль" /></label>
-        <button className="btn" disabled={busy}>{busy ? "ИИ отвечает…" : "Отправить"}</button>
+      <form className="composer field" onSubmit={send}>
+        <textarea ref={input} rows={2} value={text} readOnly={busy}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && window.matchMedia("(pointer:fine)").matches) {
+              e.preventDefault();
+              e.currentTarget.form.requestSubmit();
+            }
+          }}
+          aria-label="Сообщение" placeholder="Опишите симптомы…" />
+        <button className="btn" aria-label="Отправить" disabled={busy || !text.trim()}><Icon name="arrow" /></button>
       </form>
-      {ready && <button className="btn" disabled={busy} onClick={create}>Отправить заявку в сервис</button>}
-      {!ready && messages.some((item) => item.role === "user") && (
+      {ready && <button className="btn" disabled={busy} onClick={() => createFrom()}>Отправить заявку в сервис</button>}
+      {!busy && !ready && messages.some((item) => item.role === "user") && (
         <button className="btn ghost" disabled={busy} onClick={() => {
           const symptoms = messages.filter((item) => item.role === "user").map((item) => item.content).join("\n");
           setDraft({ title: "Заявка на ремонт", symptoms, category: "diagnostics", probableCause: "", node: "", urgency: "обычная" });
           createFrom(symptoms);
-        }}>Отправить описание мастеру без вывода ИИ</button>
+        }}>Передать мастеру без уточнений</button>
       )}
     </>
   );
@@ -308,6 +387,7 @@ function NewRequest() {
 
 function RequestDetail({ user }) {
   const { id } = useParams();
+  const navigate = useNavigate();
   const [item, setItem] = useState(null);
   const [shops, setShops] = useState([]);
   const [error, setError] = useState("");
@@ -337,7 +417,10 @@ function RequestDetail({ user }) {
 
   return (
     <>
-      <span className="badge">{STATUS[item.status] || item.status}</span>
+      <div className="detail-head">
+        <button className="back" type="button" onClick={() => navigate("/requests")}>К заявкам</button>
+        <span className="badge">{STATUS[item.status] || item.status}</span>
+      </div>
       <h1>{item.title}</h1>
       <p>{item.symptoms}</p>
       {item.car && <p className="muted">{item.car.brand} {item.car.model}, {item.car.year}</p>}
@@ -424,12 +507,12 @@ function RequestDetail({ user }) {
   );
 }
 
-function Profile({ user }) {
+function Profile({ user, onLogout }) {
   return (
     <>
       <h1>Профиль</h1>
       <article className="card"><strong>{user.name}</strong><p className="muted">{user.login} · {user.phone || "телефон не указан"}</p><p className="muted">Роль: {user.role === "client" ? "клиент" : user.role === "master" ? "мастер" : "оператор"}</p></article>
-      <p className="hint">Ключ модели и база хранятся только на сервере. В браузер они не попадают.</p>
+      <button className="btn ghost" type="button" onClick={onLogout}>Выйти</button>
     </>
   );
 }
@@ -442,14 +525,14 @@ export default function App() {
   if (!ready) return <div className="page"><div className="phone"><div className="screen">Загрузка…</div></div></div>;
   if (!authed) return <AuthScreen onAuth={setUser} />;
   return (
-    <Shell user={user} onLogout={logout}>
+    <Shell user={user}>
       <Routes>
         <Route path="/" element={<Home user={user} />} />
         <Route path="/garage" element={<Garage user={user} />} />
         <Route path="/requests" element={<Requests />} />
         <Route path="/requests/:id" element={<RequestDetail user={user} />} />
         <Route path="/new" element={user.role === "client" ? <NewRequest /> : <Navigate to="/" />} />
-        <Route path="/profile" element={<Profile user={user} />} />
+        <Route path="/profile" element={<Profile user={user} onLogout={logout} />} />
         <Route path="*" element={<Navigate to="/" />} />
       </Routes>
     </Shell>
