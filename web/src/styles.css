@@ -459,7 +459,7 @@ h1 { font-size: clamp(22px, 6vw, 28px); }
     border-radius: 40px;
   }
   .nav::before { content: ""; position: absolute; inset: 0; z-index: -1; }
-  .nav:has(.account-link) { padding-right: 74px; }
+  .nav:has(.account-link) { grid-template-columns: repeat(2, 1fr); padding-right: 74px; }
   .nav:has(.account-link)::before { right: 74px; }
   .nav button { font: 700 11px "Manrope Variable", sans-serif; color: #596787; padding: 0; }
   .nav button span, .nav button.active span { background: transparent; height: 24px; }
@@ -681,11 +681,7 @@ h1 { font-size: clamp(22px, 6vw, 28px); }
   background: #0c0f16;
   color: var(--ink);
 }
-body {
-  background: radial-gradient(ellipse at 10% -15%, #75605188, transparent 55%),
-    radial-gradient(ellipse at 100% 55%, #21427055, transparent 60%), #0c0f16;
-  background-attachment: fixed;
-}
+body { background: #0c0f16; }
 button, input, textarea, select { color: inherit; }
 .logo { font: 400 26px var(--display); letter-spacing: -.06em; width: auto; }
 .logo b { color: #3698ff; }
@@ -730,6 +726,35 @@ option { background: #161c28; }
 .waves { opacity: .4; background: linear-gradient(transparent, #006ef328); }
 .conversation .composer { background: #171d29ee; border-color: #ffffff38; box-shadow: 0 8px 30px #0003; }
 .screen:has(.dashboard) { padding: 24px 16px calc(var(--dock, 0px) + 18px); width: 100%; margin: 0 auto; }
+@property --vehicle-glow {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+.dashboard {
+  position: relative;
+  isolation: isolate;
+  transition: --vehicle-glow .45s ease;
+}
+.dashboard::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  inset: -24px -16px auto;
+  height: 630px;
+  background: radial-gradient(ellipse min(720px, 110vw) 540px at 15% 16%,
+    color-mix(in srgb, var(--vehicle-glow) 46%, transparent),
+    color-mix(in srgb, var(--vehicle-glow) 22%, transparent) 45%,
+    transparent 92%);
+  mask-image: linear-gradient(black 62%, transparent);
+}
+@media (min-width: 760px) {
+  .dashboard::before { inset: -36px -4.35% auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dashboard { transition: none; }
+}
 .dashboard h1 { font-size: clamp(20px,5vw,30px); letter-spacing: -.045em; margin: 0 4px 24px; }
 .dashboard-grid { display: grid; grid-template-columns: minmax(0,1fr); gap: 12px; }
 .carousel {
@@ -747,7 +772,6 @@ option { background: #161c28; }
 .car-picture {
   position: relative; display: grid; place-items: center;
   height: clamp(136px, 42vw, 248px); margin: 6px 0 16px;
-  background: radial-gradient(ellipse at 50% 70%, #b6977740, transparent 67%);
 }
 .car-picture img { width: 100%; height: 100%; position: absolute; object-fit: contain; border-radius: 20px; filter: drop-shadow(0 10px 6px #0005); }
 .car-picture span, .dismiss {

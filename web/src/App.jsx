@@ -124,7 +124,7 @@ function Shell({ user, children }) {
   const navigate = useNavigate();
   const location = useLocation();
   const items = user.role === "client"
-    ? [["/", "Главная", "home"], ["/garage", "Гараж", "garage"], ["/requests", "Заявки", "requests"]]
+    ? [["/", "Главная", "home"], ["/requests", "Заявки", "requests"]]
     : user.role === "master"
       ? [["/", "Заявки", "requests"], ["/garage", "Сервис", "garage"], ["/profile", "Профиль", "user"]]
       : [["/", "Очередь", "requests"], ["/garage", "Сервисы", "garage"], ["/profile", "Профиль", "user"]];

@@ -8,7 +8,41 @@ import volvo from "./volvo.png";
 const liquids = ["Моторное масло", "Масло в коробке", "Тормозная жидкость", "Антифриз", "Жидкость ГУР"];
 const completed = ["accepted_by_client", "paid"];
 const km = value => Number(value).toLocaleString("ru-RU") + " км";
-function Vehicle({ car, requests }) {
+// Prefer the middle of the photo, avoiding transparent edges and bright reflections.
+function vehicleColor(image) {
+  const size = 40;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = size;
+  const context = canvas.getContext("2d");
+  if (!context) return "";
+  context.drawImage(image, 0, 0, size, size);
+  const { data } = context.getImageData(0, 0, size, size);
+  const channels = [0, 0, 0];
+  let total = 0;
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const offset = (y * size + x) * 4;
+      const [r, g, b, alpha] = data.subarray(offset, offset + 4);
+      const distance = Math.hypot((x + 0.5) / size - 0.5, (y + 0.5) / size - 0.53);
+      if (alpha < 200 || distance > 0.43) continue;
+      const light = (r + g + b) / 3;
+      const chroma = Math.max(r, g, b) - Math.min(r, g, b);
+      const weight = (1 - distance / 0.43) * (1 + chroma / 28) *
+        Math.max(0.13, 1 - Math.abs(light - 110) / 135);
+      channels[0] += r * weight;
+      channels[1] += g * weight;
+      channels[2] += b * weight;
+      total += weight;
+    }
+  }
+  if (!total) return "";
+  const rgb = channels.map(value => value / total);
+  const light = rgb.reduce((sum, value) => sum + value, 0) / 3;
+  const lifted = Math.max(91, light);
+  return `rgb(${rgb.map(value => Math.round(Math.min(255, lifted + (value - light) * 1.2))).join(" ")})`;
+}
+
+function Vehicle({ car, requests, onColor }) {
   const [saving, setSaving] = useState(false);
   const [photo, setPhoto] = useState("");
   const [error, setError] = useState("");
@@ -87,7 +121,11 @@ function Vehicle({ car, requests }) {
       <h2>{car.brand} {car.model}</h2>
       <span className="plate">{car.plate || car.year}</span>
       <label className="car-picture">
-        {picture && <img src={picture} alt={photo ? "Фото автомобиля" : "Иллюстрация Volvo XC70"} />}
+        {picture && <img key={picture} src={picture} alt={photo ? "Фото автомобиля" : "Иллюстрация Volvo XC70"}
+          onLoad={event => {
+            try { onColor(car.id, vehicleColor(event.currentTarget)); }
+            catch { onColor(car.id, ""); }
+          }} />}
         <span><Camera size={17} />{!picture && "Добавить фото"}</span>
         <input aria-label="Фото автомобиля" type="file" disabled={saving} accept="image/jpeg,image/png,image/webp" onChange={changePhoto} />
       </label>
@@ -149,6 +187,10 @@ export default function Dashboard({ user, selectedId, selectCar, addForm, render
   const navigate = useNavigate();
   const track = useRef(null);
   const [adding, setAdding] = useState(false);
+  const [colors, setColors] = useState({});
+  function updateColor(id, color) {
+    setColors(previous => previous[id] === color ? previous : { ...previous, [id]: color });
+  }
   const current = cars?.find(car => String(car.id) === selectedId) || cars?.[0];
   const hour = new Date().getHours();
   const greeting = hour < 6 ? "Доброй ночи" : hour < 12 ? "Доброе утро" : hour < 18 ? "Добрый день" : "Добрый вечер";
@@ -156,28 +198,30 @@ export default function Dashboard({ user, selectedId, selectCar, addForm, render
   useLayoutEffect(() => {
     const node = track.current;
     if (!node) return;
-    const align = () => { node.scrollLeft = index * node.clientWidth; };
+    const align = () => { node.scrollLeft = index * node.getBoundingClientRect().width; };
     align();
     window.addEventListener("resize", align);
     return () => window.removeEventListener("resize", align);
   }, [index]);
   function scrollToSlide(i) {
-    track.current.scrollTo({ left: i * track.current.clientWidth, behavior: "smooth" });
+    track.current.scrollTo({ left: i * track.current.getBoundingClientRect().width, behavior: "smooth" });
   }
-  return <div className="dashboard">
+  const glow = !adding && current ? colors[current.id] : "";
+  return <div className="dashboard" style={glow ? { "--vehicle-glow": glow } : undefined}>
     <h1>{greeting}, {user.name?.split(" ")[0] || user.login}!</h1>
     <div className="dashboard-grid">
       <section>
         {cars ? <>
           <div className="carousel" ref={track} onScroll={event => {
             const node = event.currentTarget;
-            const slide = Math.round(node.scrollLeft / node.clientWidth);
-            if (Math.abs(node.scrollLeft - slide * node.clientWidth) > 1) return;
+            const width = node.getBoundingClientRect().width;
+            const slide = Math.round(node.scrollLeft / width);
+            if (Math.abs(node.scrollLeft - slide * width) > 1) return;
             setAdding(slide === cars.length);
             if (cars[slide]) selectCar(String(cars[slide].id));
           }}>
             {cars.map((car, i) => <article key={car.id} inert={index === i ? undefined : ""}>
-              <Vehicle car={car} requests={requests} />
+              <Vehicle car={car} requests={requests} onColor={updateColor} />
             </article>)}
             <article inert={adding || !cars.length ? undefined : ""}>{addForm(car => {
               setAdding(false);
