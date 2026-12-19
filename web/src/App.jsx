@@ -3,6 +3,7 @@ import "@fontsource-variable/manrope";
 import logo from "./feal.png";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Navigate, Route, Routes, useLocation, useNavigate, useParams } from "react-router-dom";
+import { prefetch, updateQuery, useQuery } from "./queries.js";
 import { api, getToken, mediaUrl, setToken } from "./api.js";
 import { money, STATUS } from "./status.js";
 
@@ -138,7 +139,7 @@ function Shell({ user, children }) {
           </button>
         </header>
         <nav className="nav">
-          {items.map(([to, label, icon]) => (
+          {items?.map(([to, label, icon]) => (
             <button key={to} className={path === to || (to !== "/" && path.startsWith(to)) ? "active" : ""} onClick={() => path !== to && navigate(to)}>
               <span><Icon name={icon} /></span>
               {label}
@@ -165,15 +166,29 @@ function Shell({ user, children }) {
   );
 }
 
+function CollectionStatus({ data, error }) {
+  if (data) return null;
+  return error
+    ? <p className="error" role="alert">{error}</p>
+    : <p className="hint" role="status">Загрузка…</p>;
+}
+
+function cacheRequest(item) {
+  updateQuery(`/api/requests/${item.id}`, () => item);
+  updateQuery("/api/requests", rows => rows
+    ? [item, ...rows.filter(row => row.id !== item.id)].sort((a, b) => b.id - a.id)
+    : rows);
+}
+
 function StaffHome({ user }) {
-  const [requests, setRequests] = useState([]);
-  useEffect(() => { api("/api/requests").then(setRequests).catch(() => {}); }, []);
+  const { data: requests, error } = useQuery("/api/requests");
   return (
     <>
       <h1>{user.role === "master" ? "Заявки сервиса" : "Очередь оператора"}</h1>
       <p className="hint">Мастер принимает заявку, пишет смету и фиксирует работы. Оператор направляет заявку в мастерскую.</p>
-      {requests.length === 0 && <article className="card">Пока пусто</article>}
-      {requests.map((item) => <RequestCard key={item.id} item={item} />)}
+      <CollectionStatus data={requests} error={error} />
+      {requests?.length === 0 && <article className="card">Пока пусто</article>}
+      {requests?.map((item) => <RequestCard key={item.id} item={item} />)}
     </>
   );
 }
@@ -197,8 +212,8 @@ const carFields = [
 ];
 
 function Garage({ user }) {
-  const [cars, setCars] = useState([]);
-  const [shops, setShops] = useState([]);
+  const client = user.role === "client";
+  const { data: rows, error: loadError } = useQuery(client ? "/api/cars" : "/api/workshops");
   const [form, setForm] = useState({});
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -206,12 +221,6 @@ function Garage({ user }) {
   const navigate = useNavigate();
   const location = useLocation();
   const fromChat = location.state?.fromChat;
-  useEffect(() => {
-    const client = user.role === "client";
-    api(client ? "/api/cars" : "/api/workshops")
-      .then(client ? setCars : setShops).catch(err => setError(err.message));
-  }, [user.role]);
-
   async function add(event) {
     event.preventDefault();
     if (busy) return;
@@ -222,15 +231,17 @@ function Garage({ user }) {
       return;
     }
     setBusy(true);
+    const token = getToken();
     try {
       const car = await api("/api/cars", {
         method: "POST", body: JSON.stringify({ ...form, year: Number(form.year) })
       });
+      if (token !== getToken()) return;
+      updateQuery("/api/cars", rows => rows ? [car, ...rows.filter(row => row.id !== car.id)] : rows);
       if (fromChat) {
         navigate(-1);
         return;
       }
-      setCars(rows => [car, ...rows]);
       setForm({});
       setDetails(false);
     } catch (err) { setError(err.message); }
@@ -241,10 +252,11 @@ function Garage({ user }) {
     <>
       <Back onClick={details ? () => { setDetails(false); setError(""); } : undefined} />
       <h1>{user.role === "client" ? "Гараж" : "Партнёрские сервисы"}</h1>
-      {shops.map(shop => <article className="card" key={shop.id}>
+      <CollectionStatus data={rows} error={loadError} />
+      {!client && rows?.map(shop => <article className="card" key={shop.id}>
         <strong>{shop.name}</strong><p className="muted">{shop.area} · {shop.services}</p><p>{shop.phone}</p>
       </article>)}
-      {!details && !fromChat && cars.map(car => (
+      {client && !details && !fromChat && rows?.map(car => (
         <article className="tile" key={car.id}>
           <span className="glyph"><Icon name="car" /></span>
           <span><strong>{car.brand} {car.model}</strong><p className="muted">{[car.year, car.plate].filter(Boolean).join(" · ")}</p></span>
@@ -268,12 +280,12 @@ function Garage({ user }) {
 }
 
 function Requests() {
-  const [items, setItems] = useState([]);
-  useEffect(() => { api("/api/requests").then(setItems).catch(() => {}); }, []);
+  const { data: items, error } = useQuery("/api/requests");
   return (
     <>
       <h1>Заявки</h1>
-      {items.length === 0 && (
+      <CollectionStatus data={items} error={error} />
+      {items?.length === 0 && (
         <article className="tile">
           <span className="glyph"><Icon name="requests" /></span>
           <span>
@@ -282,7 +294,7 @@ function Requests() {
           </span>
         </article>
       )}
-      {items.map((item) => <RequestCard key={item.id} item={item} />)}
+      {items?.map((item) => <RequestCard key={item.id} item={item} />)}
     </>
   );
 }
@@ -290,9 +302,10 @@ function Requests() {
 function NewRequest({ user, active }) {
   const hintsEnabled = localStorage.getItem("repair-hints:" + user.login) !== "off";
   const navigate = useNavigate();
-  const [cars, setCars] = useState([]);
-  const [carId, setCarId] = useState("");
-  const selectedCar = cars.find(car => String(car.id) === carId);
+  const { data: cars } = useQuery("/api/cars", active);
+  const [selectedId, setSelectedId] = useState("");
+  const selectedCar = cars?.find(car => String(car.id) === selectedId) || cars?.[0];
+  const carId = selectedCar ? String(selectedCar.id) : "";
   const beforeAdd = useRef(null);
   const [text, setText] = useState("");
   const [messages, setMessages] = useState([]);
@@ -306,20 +319,13 @@ function NewRequest({ user, active }) {
   const symptoms = [...messages.filter(item => item.role === "user").map(item => item.content), text.trim()]
     .filter(Boolean).join("\n");
   useEffect(() => {
-    if (!active) return;
-    let cancelled = false;
-    api("/api/cars").then(rows => {
-      if (cancelled) return;
-      setCars(rows);
-      const added = beforeAdd.current && rows.find(car => !beforeAdd.current.has(car.id));
+    if (!active || !cars || !beforeAdd.current) return;
+    const added = cars.find(car => !beforeAdd.current.has(car.id));
+    if (added) {
+      setSelectedId(String(added.id));
       beforeAdd.current = null;
-      setCarId(id => {
-        if (added) return String(added.id);
-        return rows.some(car => String(car.id) === id) ? id : String(rows[0]?.id || "");
-      });
-    }).catch(() => { if (!cancelled) setError("Не удалось загрузить гараж"); });
-    return () => { cancelled = true; };
-  }, [active]);
+    }
+  }, [active, cars]);
 
   const chat = useRef(null);
   const input = useRef(null);
@@ -383,12 +389,15 @@ function NewRequest({ user, active }) {
     setBusy(true);
     setError("");
     let id = createdId;
+    const token = getToken();
     try {
       if (!id) {
         const created = await api("/api/requests", {
           method: "POST",
           body: JSON.stringify({ carId: Number(carId) || null, draft: attachmentStep, messages })
         });
+        if (token !== getToken()) return;
+        cacheRequest(created);
         id = created.id;
         setCreatedId(id);
       }
@@ -397,7 +406,9 @@ function NewRequest({ user, active }) {
           const body = new FormData();
           body.append("file", file);
           body.append("kind", file.type.startsWith("image/") ? "photo" : file.type.split("/")[0]);
-          await api(`/api/requests/${id}/media`, { method: "POST", body });
+          const updated = await api(`/api/requests/${id}/media`, { method: "POST", body });
+          if (token !== getToken()) return;
+          cacheRequest(updated);
           setFiles(remaining => remaining.slice(1));
         }
       }
@@ -488,12 +499,15 @@ function NewRequest({ user, active }) {
           <Icon name="down" />
           <select disabled={busy} aria-label="Автомобиль" value={carId} onChange={e => {
             if (e.target.value === "add") {
-              beforeAdd.current = new Set(cars.map(car => car.id));
+              beforeAdd.current = new Set(cars?.map(car => car.id));
               navigate("/garage", { state: { fromChat: true } });
-            } else setCarId(e.target.value);
+            } else {
+              beforeAdd.current = null;
+              setSelectedId(e.target.value);
+            }
           }}>
             <option value="" disabled>Выберите автомобиль</option>
-            {cars.map(car => <option key={car.id} value={car.id}>{car.brand} {car.model}, {car.year}</option>)}
+            {cars?.map(car => <option key={car.id} value={car.id}>{car.brand} {car.model}, {car.year}</option>)}
             <option value="add">Добавить автомобиль</option>
           </select>
         </label>
@@ -514,21 +528,19 @@ function NewRequest({ user, active }) {
 
 function RequestDetail({ user }) {
   const { id } = useParams();
-  const [item, setItem] = useState(null);
-  const [shops, setShops] = useState([]);
+  const { data: item, error: loadError } = useQuery(`/api/requests/${id}`);
+  const { data: shops } = useQuery("/api/workshops", user.role === "operator");
   const [error, setError] = useState("");
   const [diagnosis, setDiagnosis] = useState("");
   const [total, setTotal] = useState("");
   const [report, setReport] = useState("");
   const [extra, setExtra] = useState({ title: "", reason: "", price: "" });
-  const load = () => api(`/api/requests/${id}`).then(setItem).catch((err) => setError(err.message));
-  useEffect(() => { load(); api("/api/workshops").then(setShops).catch(() => {}); }, [id]);
-
   async function act(path, body) {
     setError("");
+    const token = getToken();
     try {
       const next = await api(path, { method: "POST", body: body instanceof FormData ? body : JSON.stringify(body || {}) });
-      setItem(next);
+      if (token === getToken()) cacheRequest(next);
     } catch (err) { setError(err.message); }
   }
 
@@ -538,7 +550,7 @@ function RequestDetail({ user }) {
     window.open(URL.createObjectURL(blob), "_blank");
   }
 
-  if (!item) return <p className="hint">{error || "Загрузка…"}</p>;
+  if (!item) return <p className="hint">{loadError || "Загрузка…"}</p>;
   const extrasSum = item.extras.filter((row) => row.status === "approved").reduce((sum, row) => sum + row.price, 0);
 
   return (
@@ -573,7 +585,7 @@ function RequestDetail({ user }) {
 
       {user.role === "operator" && item.status === "submitted" && (
         <div className="stack">
-          {shops.map((shop) => <button key={shop.id} className="btn ghost" onClick={() => act(`/api/requests/${item.id}/assign`, { workshopId: shop.id })}>Направить в {shop.name}</button>)}
+          {shops?.map((shop) => <button key={shop.id} className="btn ghost" onClick={() => act(`/api/requests/${item.id}/assign`, { workshopId: shop.id })}>Направить в {shop.name}</button>)}
         </div>
       )}
       {user.role === "master" && ["submitted", "assigned"].includes(item.status) && <button className="btn" onClick={() => act(`/api/requests/${item.id}/accept`)}>Принять заявку</button>}
@@ -688,6 +700,11 @@ export default function App() {
   const { user, setUser, ready } = useSession();
   const navigate = useNavigate();
   const logout = () => { setToken(""); setUser(null); navigate("/"); };
+  useEffect(() => {
+    if (!user) return;
+    prefetch("/api/requests");
+    prefetch(user.role === "client" ? "/api/cars" : "/api/workshops");
+  }, [user]);
   const authed = useMemo(() => Boolean(user), [user]);
   if (!ready) return <div className="page"><div className="phone"><div className="screen">Загрузка…</div></div></div>;
   if (!authed) return <AuthScreen onAuth={setUser} />;

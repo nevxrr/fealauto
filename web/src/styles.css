@@ -319,7 +319,7 @@ h2 { font-size: 22px; }
 .topbar { padding: 16px 5%; margin: 0; }
 .quiet { display: flex; align-items: center; gap: 7px; background: white; }
 .quiet .icon { width: 18px; }
-.screen { padding: 12px 5% 28px; overflow-wrap: anywhere; animation: rise 220ms ease; }
+.screen { padding: 12px 5% 28px; overflow-wrap: anywhere; }
 .nav { order: 2; z-index: 2; }
 .nav button.active { background: #eaf3ff; border-radius: 12px; }
 .tile, .card { border-radius: 18px; border-color: var(--line); color: var(--ink); }
