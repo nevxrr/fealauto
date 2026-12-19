@@ -123,6 +123,12 @@ function Shell({ user, children }) {
               {label}
             </button>
           ))}
+          {user.role === "client" && (
+            <button className={path === "/profile" ? "account-link active" : "account-link"}
+              aria-label="Профиль" onClick={() => navigate("/profile")}>
+              {(user.name || user.login || "П")[0].toUpperCase()}
+            </button>
+          )}
         </nav>
         <main className="screen" key={path}>{children}</main>
       </div>
@@ -277,7 +283,8 @@ function Requests() {
   );
 }
 
-function NewRequest() {
+function NewRequest({ user }) {
+  const hintsEnabled = localStorage.getItem("repair-hints:" + user.login) !== "off";
   const navigate = useNavigate();
   const [cars, setCars] = useState([]);
   const [carId, setCarId] = useState("");
@@ -337,8 +344,10 @@ function NewRequest() {
 
   return (
     <>
-      <button className="back" type="button" onClick={() => navigate("/")}>Назад</button>
-      <h1>Новая заявка</h1>
+      <div className="chat-heading">
+        <button className="back" type="button" onClick={() => navigate("/")}>Назад</button>
+        <h1>Новая заявка</h1>
+      </div>
       <p className="hint">Фото, аудио и видео можно приложить после создания заявки.</p>
       <label className="field select">
         <Icon name="car" />
@@ -348,8 +357,13 @@ function NewRequest() {
         </select>
       </label>
       <div className="chat" ref={chat} role="log" aria-label="Диалог с ассистентом">
-        <div className="bubble assistant">Что вас беспокоит? Расскажите, когда появляется проблема и как она проявляется.</div>
-        {!messages.length && <div className="examples">
+        {!messages.length && <div className="greeting">
+          <Logo compact />
+          <h2>Что случилось?</h2>
+          <p>Опишите проблему с автомобилем</p>
+        </div>}
+        <div className="bubble assistant intro">Что вас беспокоит? Расскажите, когда появляется проблема и как она проявляется.</div>
+        {hintsEnabled && !messages.length && <div className="examples">
           {["Стук в подвеске", "Бьёт руль при торможении", "Не заводится двигатель"].map(example =>
             <button type="button" key={example} onClick={() => {
               setText(example);
@@ -359,7 +373,6 @@ function NewRequest() {
         </div>}
         {messages.map((item, index) => <div key={index} className={`bubble ${item.role}`}>{item.content}</div>)}
         {thinking && <div className="thinking" role="status">Ассистент думает<i /><i /><i /></div>}
-      </div>
       {draft && ready && (
         <article className="card">
           <span className="badge warn">Предварительная оценка</span>
@@ -370,6 +383,15 @@ function NewRequest() {
         </article>
       )}
       {error && <p className="error">{error}</p>}
+      {ready && <button className="btn" disabled={busy} onClick={() => createFrom()}>Отправить заявку в сервис</button>}
+      {!busy && !ready && messages.some((item) => item.role === "user") && (
+        <button className="btn ghost" disabled={busy} onClick={() => {
+          const symptoms = messages.filter((item) => item.role === "user").map((item) => item.content).join("\n");
+          setDraft({ title: "Заявка на ремонт", symptoms, category: "diagnostics", probableCause: "", node: "", urgency: "обычная" });
+          createFrom(symptoms);
+        }}>Передать мастеру без уточнений</button>
+      )}
+      </div>
       <form className="composer field" onSubmit={send}>
         <textarea ref={input} rows={2} value={text} readOnly={busy}
           onChange={(e) => setText(e.target.value)}
@@ -382,14 +404,6 @@ function NewRequest() {
           aria-label="Сообщение" placeholder="Опишите симптомы…" />
         <button className="btn" aria-label="Отправить" disabled={busy || !text.trim()}><Icon name="arrow" /></button>
       </form>
-      {ready && <button className="btn" disabled={busy} onClick={() => createFrom()}>Отправить заявку в сервис</button>}
-      {!busy && !ready && messages.some((item) => item.role === "user") && (
-        <button className="btn ghost" disabled={busy} onClick={() => {
-          const symptoms = messages.filter((item) => item.role === "user").map((item) => item.content).join("\n");
-          setDraft({ title: "Заявка на ремонт", symptoms, category: "diagnostics", probableCause: "", node: "", urgency: "обычная" });
-          createFrom(symptoms);
-        }}>Передать мастеру без уточнений</button>
-      )}
     </>
   );
 }
@@ -517,15 +531,53 @@ function RequestDetail({ user }) {
 }
 
 function Profile({ user, onLogout }) {
+  const navigate = useNavigate();
+  const [panel, setPanel] = useState("");
+  const key = "repair-hints:" + user.login;
+  const [hints, setHints] = useState(() => localStorage.getItem(key) !== "off");
+  const name = user.name || user.login || "Пользователь";
+  const avatar = <span className="avatar">{name[0].toUpperCase()}</span>;
   return (
-    <>
-      <h1>Профиль</h1>
-      <article className="card profile">
-        <span className="avatar">{(user.name || user.login).slice(0, 1).toUpperCase()}</span>
-        <div><strong>{user.name}</strong><p className="muted">{user.login} · {user.phone || "телефон не указан"}</p><p className="muted">Роль: {user.role === "client" ? "клиент" : user.role === "master" ? "мастер" : "оператор"}</p></div>
-      </article>
-      <button className="btn ghost" type="button" onClick={onLogout}>Выйти</button>
-    </>
+    <div className="account">
+      <h1>
+        {panel && <button aria-label="Назад" onClick={() => setPanel("")}><Icon name="arrow" /></button>}
+        {panel || "Профиль"}
+      </h1>
+      {!panel && <>
+        <button className="card profile" onClick={() => setPanel("Личные данные")}>
+          {avatar}
+          <span><strong>{name}</strong><small>{user.phone || user.login}</small></span>
+        </button>
+        {user.role === "client" && <div className="card">
+          <button onClick={() => navigate("/garage")}><Icon name="car" />Мои автомобили</button>
+          <button onClick={() => navigate("/requests")}><Icon name="requests" />Мои заявки</button>
+        </div>}
+        <div className="card">
+          <button onClick={() => setPanel("Личные данные")}>
+            <Icon name="user" /><span>Профиль<small>Имя, телефон, логин</small></span>
+          </button>
+          <button onClick={() => setPanel("Настройки")}>
+            <Icon name="spark" /><span>Настройки<small>Подсказки в чате</small></span>
+          </button>
+        </div>
+        <button className="card logout" onClick={onLogout}>Выйти</button>
+      </>}
+      {panel === "Личные данные" && <div className="card details">
+        {avatar}
+        <small>Имя</small>{name}
+        <small>Телефон</small>{user.phone || "Не указан"}
+        <small>Логин</small>{user.login}
+        <small>Роль</small>{user.role === "client" ? "Клиент" : user.role === "master" ? "Мастер" : "Оператор"}
+      </div>}
+      {panel === "Настройки" && <label className="card preference">
+        Показывать примеры в чате
+        <input type="checkbox" role="switch" checked={hints} onChange={event => {
+          const enabled = event.target.checked;
+          localStorage.setItem(key, enabled ? "on" : "off");
+          setHints(enabled);
+        }} />
+      </label>}
+    </div>
   );
 }
 
@@ -543,7 +595,7 @@ export default function App() {
         <Route path="/garage" element={<Garage user={user} />} />
         <Route path="/requests" element={<Requests />} />
         <Route path="/requests/:id" element={<RequestDetail user={user} />} />
-        <Route path="/new" element={user.role === "client" ? <NewRequest /> : <Navigate to="/" />} />
+        <Route path="/new" element={user.role === "client" ? <NewRequest user={user} /> : <Navigate to="/" />} />
         <Route path="/profile" element={<Profile user={user} onLogout={logout} />} />
         <Route path="*" element={<Navigate to="/" />} />
       </Routes>

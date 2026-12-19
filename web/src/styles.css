@@ -492,3 +492,102 @@ h1 { font-size: clamp(22px, 6vw, 28px); }
   .formats span { padding: 5px 6px; }
   .dashboard strong { font-size: 13px; }
 }
+
+.account { max-width: 720px; margin: auto; color: #161b2d; }
+.account h1 { position: relative; text-align: center; font-size: 19px; margin: 4px 0 16px; }
+.account button { border: 0; background: transparent; text-align: left; color: inherit; font-weight: 700; }
+.account h1 button { position: absolute; left: 0; top: -10px; padding: 10px; transform: rotate(180deg); }
+.account .card { width: 100%; background: white; border: 0; border-radius: 24px; padding: 0 16px; margin-bottom: 8px; }
+.account .profile, .account .card button, .account .preference {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 66px;
+  width: 100%;
+}
+.account .card button { padding: 10px 0; }
+.account .card button + button { border-top: 1px solid #eceff5; }
+.account .card button::after, .account .profile::after { content: "›"; color: #98a2b3; font-size: 22px; margin-left: auto; }
+.account .profile { min-height: 88px; }
+.account .avatar { height: 56px; flex-basis: 56px; font: 600 22px var(--display); }
+.account .profile strong { font: 550 18px var(--display); }
+.account small { display: block; color: var(--muted); font-size: 13px; font-weight: 550; margin-top: 3px; }
+.account .card .icon { color: var(--blue); background: #eaf3ff; border-radius: 50%; padding: 9px; height: 40px; flex-basis: 40px; }
+.account .logout { color: var(--danger); padding: 18px; }
+.account .details { padding: 16px; }
+.details .avatar { width: 56px; }
+.details small { margin: 16px 0 4px; }
+.preference { justify-content: space-between; font-size: 15px; font-weight: 650; }
+.preference input { appearance: none; flex: 0 0 50px; border-radius: 18px; padding: 3px; background: #dfe3e9; cursor: pointer; }
+.preference input::before { content: ""; display: block; width: 24px; height: 24px; border-radius: 50%; background: white; }
+.preference input:checked { background: var(--blue); }
+.preference input:checked::before { transform: translateX(20px); }
+.nav .account-link, .greeting { display: none; }
+.chat > .btn, .chat > .card { flex-shrink: 0; }
+@media (max-width: 759px) {
+  .phone { --dock: calc(86px + env(safe-area-inset-bottom)); }
+  .phone:has(.account-link) .topbar { display: none; }
+  .phone .screen { padding-bottom: var(--dock); }
+  .phone .screen:has(.account) { padding: 14px 12px var(--dock); }
+  .phone .nav {
+    position: fixed;
+    inset: auto 0 calc(10px + env(safe-area-inset-bottom));
+    margin: auto;
+    max-width: 440px;
+    width: calc(100% - 36px);
+    height: 64px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    backdrop-filter: none;
+    isolation: isolate;
+  }
+  .nav::before, .nav .account-link {
+    background: #fffffff5;
+    border: 1px solid #edf0f5;
+    box-shadow: 0 3px 16px #161b2d0c;
+    border-radius: 40px;
+  }
+  .nav::before { content: ""; position: absolute; inset: 0; z-index: -1; }
+  .nav:has(.account-link) { padding-right: 74px; }
+  .nav:has(.account-link)::before { right: 74px; }
+  .nav button { font: 550 9px var(--display); color: #596787; padding: 0; }
+  .nav button span, .nav button.active span { background: transparent; height: 24px; }
+  .nav .account-link { display: grid; place-items: center; position: absolute; right: 0; width: 64px; height: 64px; font-size: 16px; }
+  .nav .account-link.active { background: white; border-radius: 50%; border-color: #b7d9ff; }
+  .phone .screen:has(.chat) {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    padding: 10px 14px calc(var(--dock) + 14px);
+    background-color: white;
+  }
+  .screen:has(.greeting) {
+    background-image: linear-gradient(white 30%, transparent 90%), radial-gradient(#006ef31a .7px, transparent .9px), linear-gradient(white 40%, #d2edff);
+    background-size: auto, 5px 5px, auto;
+  }
+  .chat-heading, .screen:has(.chat) > .hint { display: none; }
+  .screen:has(.chat) .select { min-height: 44px; margin: 0; border-radius: 28px; }
+  .screen .chat {
+    flex: 1;
+    min-height: 0;
+    max-height: none;
+    background: transparent;
+    border: 0;
+    margin: 0 -14px;
+    padding: 14px;
+    border-radius: 0;
+    font: 400 14px/1.5 var(--display);
+  }
+  .chat .intro { display: none; }
+  .greeting { display: grid; justify-items: center; margin: auto 0; text-align: center; }
+  .greeting .logo { width: 180px; }
+  .greeting h2 { font-size: clamp(20px, 6vw, 28px); font-weight: 450; margin: 14px 0 4px; }
+  .greeting p { color: #596787; margin: 0; }
+  .chat .bubble, .chat .thinking { padding: 11px 14px; border-radius: 18px; background: white; box-shadow: 0 10px 30px #161b2d14; }
+  .chat .bubble.user { background: #657189; color: white; }
+  .examples button, .chat .btn.ghost { background: #161b2d; color: white; border: 0; font-size: 12px; padding: 10px 14px; border-radius: 24px; box-shadow: 0 4px 12px #161b2d26; }
+  .screen .composer { margin: 0; flex-shrink: 0; border-radius: 30px; padding: 7px 8px 7px 18px; box-shadow: 0 3px 18px #161b2d20; }
+  .composer textarea { border: 0; height: 42px; padding: 10px 0; font: 400 14px/22px var(--display); }
+  .composer .btn { flex-basis: 40px; min-height: 40px; border-radius: 50%; transform: rotate(-90deg); }
+}
