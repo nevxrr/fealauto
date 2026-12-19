@@ -653,3 +653,28 @@ h1 { font-size: clamp(22px, 6vw, 28px); }
 @media (prefers-reduced-motion: reduce) {
   .waves i, .screen, .guide, .chat .examples { animation: none; }
 }
+
+.conversation .composer[hidden] { display: none; }
+.attachments h3 { font: 500 17px/1.45 var(--display); }
+.attachments .muted { margin: 8px 0 12px; }
+.attachment-picker {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 22px;
+  color: #005dc9;
+  background: #edf5ff;
+  font-weight: 700;
+}
+.attachment-picker .icon { color: currentColor; width: 18px; height: 18px; }
+.attachment-picker input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.attachment-picker:focus-within { outline: 2px solid var(--blue); }
+.attachments ul { list-style: none; margin: 10px 0; padding: 0; }
+.attachments li { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.attachments li span { overflow-wrap: anywhere; min-width: 0; }
+.attachments li button { border: 0; background: none; min-height: 44px; min-width: 44px; font-size: 22px; color: var(--ink); }
+.attachments .error { margin-top: 12px; }
+.attachments .back { display: flex; align-items: center; gap: 6px; min-height: 44px; margin: 4px 0 0; }

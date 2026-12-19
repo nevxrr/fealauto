@@ -8,13 +8,13 @@ import { money, STATUS } from "./status.js";
 
 import {
   ArrowLeft, ArrowUp, CarFront, ChevronDown, ClipboardList, Eye, EyeOff,
-  LockKeyhole, MessageCircle, Phone, Settings2, Sparkles, UserRound
+  LockKeyhole, MessageCircle, Paperclip, Phone, Settings2, Sparkles, UserRound
 } from "lucide-react";
 
 const icons = {
   user: UserRound, phone: Phone, lock: LockKeyhole, eye: Eye, eyeoff: EyeOff,
   chat: MessageCircle, car: CarFront, garage: CarFront, requests: ClipboardList,
-  spark: Sparkles, settings: Settings2, send: ArrowUp, down: ChevronDown
+  attach: Paperclip, spark: Sparkles, settings: Settings2, send: ArrowUp, down: ChevronDown
 };
 
 function Icon({ name }) {
@@ -300,6 +300,11 @@ function NewRequest({ user, active }) {
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [attachmentStep, setAttachmentStep] = useState(null);
+  const [files, setFiles] = useState([]);
+  const [createdId, setCreatedId] = useState(null);
+  const symptoms = [...messages.filter(item => item.role === "user").map(item => item.content), text.trim()]
+    .filter(Boolean).join("\n");
   useEffect(() => {
     if (!active) return;
     let cancelled = false;
@@ -322,12 +327,12 @@ function NewRequest({ user, active }) {
 
   useEffect(() => {
     if (active) chat.current.scrollTop = messages.length ? chat.current.scrollHeight : 0;
-  }, [messages, busy, active]);
+  }, [messages, busy, active, attachmentStep]);
 
   async function send(event) {
     event.preventDefault();
     const content = text.trim();
-    if (busy || !content) return;
+    if (busy || attachmentStep || !content) return;
     const next = [...messages, { role: "user", content }];
     setThinking(true);
     setMessages(next);
@@ -349,18 +354,56 @@ function NewRequest({ user, active }) {
     }
   }
 
-  async function createFrom(symptoms) {
+  function finish(id) {
+    setMessages([]);
+    setText("");
+    setDraft(null);
+    setReady(false);
+    setAttachmentStep(null);
+    setFiles([]);
+    setCreatedId(null);
+    setError("");
+    if (window.location.hash === "#/" || !window.location.hash) navigate(`/requests/${id}`);
+  }
+
+  function selectFiles(event) {
+    const picked = Array.from(event.target.files);
+    event.target.value = "";
+    const valid = picked.filter(file => /^(image|audio|video)\//.test(file.type) && file.size <= 12 * 1024 * 1024);
+    setFiles(previous => [...previous, ...valid]);
+    setError(valid.length === picked.length ? "" : "Можно прикрепить фото, аудио или видео до 12 МБ на файл.");
+  }
+
+  async function submitRequest(attachFiles) {
+    if (busy) return;
+    if (createdId && !attachFiles) {
+      finish(createdId);
+      return;
+    }
     setBusy(true);
     setError("");
+    let id = createdId;
     try {
-      const created = await api("/api/requests", { method: "POST", body: JSON.stringify({ carId: Number(carId) || null, draft: { ...(draft || {}), symptoms: symptoms || draft?.symptoms || messages.filter((m) => m.role === "user").map((m) => m.content).join("\n"), title: draft?.title || "Заявка на ремонт" }, messages }) });
-      setMessages([]);
-      setText("");
-      setDraft(null);
-      setReady(false);
-      if (window.location.hash === "#/" || !window.location.hash) navigate(`/requests/${created.id}`);
+      if (!id) {
+        const created = await api("/api/requests", {
+          method: "POST",
+          body: JSON.stringify({ carId: Number(carId) || null, draft: attachmentStep, messages })
+        });
+        id = created.id;
+        setCreatedId(id);
+      }
+      if (attachFiles) {
+        for (const file of files) {
+          const body = new FormData();
+          body.append("file", file);
+          body.append("kind", file.type.startsWith("image/") ? "photo" : file.type.split("/")[0]);
+          await api(`/api/requests/${id}/media`, { method: "POST", body });
+          setFiles(remaining => remaining.slice(1));
+        }
+      }
+      finish(id);
     } catch (err) {
-      setError(err.message);
+      setError(id ? "Заявка отправлена. Не удалось загрузить часть файлов. Можно повторить загрузку или открыть заявку." : err.message);
     } finally {
       setBusy(false);
     }
@@ -375,7 +418,7 @@ function NewRequest({ user, active }) {
           <h1>Что случилось с автомобилем?</h1>
           <p>Расскажите, что заметили и когда. Я задам уточняющие вопросы и подготовлю заявку в сервис.</p>
         </section>}
-        {error && !messages.length && <p className="error" role="alert">{error}</p>}
+        {error && !attachmentStep && !messages.length && <p className="error" role="alert">{error}</p>}
         {hintsEnabled && !messages.length && <div className="examples">
           {["Стук в подвеске", "Бьёт руль при торможении", "Не заводится двигатель"].map(example =>
             <button type="button" key={example} onClick={() => {
@@ -395,16 +438,50 @@ function NewRequest({ user, active }) {
           <p className="hint">{draft.disclaimer}</p>
         </article>
       )}
-      {error && messages.length > 0 && <p className="error" role="alert">{error}</p>}
-      {ready && !thinking && <button className="btn" disabled={busy} onClick={() => createFrom()}>Отправить заявку в сервис</button>}
-      {!busy && !ready && messages.some((item) => item.role === "user") && (
-        <button className="btn ghost" disabled={busy} onClick={() => {
-          const symptoms = messages.filter((item) => item.role === "user").map((item) => item.content).join("\n");
-          createFrom(symptoms);
-        }}>Передать мастеру без уточнений</button>
-      )}
+        {error && messages.length > 0 && !attachmentStep && <p className="error" role="alert">{error}</p>}
+        {ready && !thinking && !attachmentStep && (
+          <button className="btn" onClick={() => {
+            setError("");
+            setAttachmentStep({ ...draft, title: draft?.title || "Заявка на ремонт", symptoms: draft?.symptoms || symptoms });
+          }}>Продолжить к отправке</button>
+        )}
+        {!busy && !ready && !attachmentStep && symptoms.length >= 8 && (messages.length > 0 || error) && (
+          <button className="btn ghost" onClick={() => {
+            setError("");
+            setAttachmentStep({ title: "Заявка на ремонт", symptoms, category: "diagnostics" });
+          }}>Передать мастеру без уточнений</button>
+        )}
+        {attachmentStep && (
+          <section className="card attachments">
+            <h3>{createdId ? "Файлы к заявке" : "Можете приложить фото, аудио или видео?"}</h3>
+            {!createdId && <p className="muted">Например, фото повреждения, запись звука или видео с симптомом. До 12 МБ на файл.</p>}
+            {!busy && <label className="attachment-picker">
+              <Icon name="attach" /> <span>Выбрать файлы</span>
+              <input type="file" multiple accept="image/*,audio/*,video/*" onChange={selectFiles} />
+            </label>}
+            {files.length > 0 && <ul>
+              {files.map((file, index) => <li key={index}>
+                <span>{file.name}</span>
+                <button type="button" disabled={busy} onClick={() => setFiles(current => current.filter((_, n) => n !== index))} aria-label={`Убрать ${file.name}`}>×</button>
+              </li>)}
+            </ul>}
+            {error && <p className="error" role="alert">{error}</p>}
+            {busy && <p className="muted" role="status">{createdId ? "Загружаем файлы…" : "Отправляем заявку…"}</p>}
+            {files.length > 0 && <button className="btn" disabled={busy} onClick={() => submitRequest(true)}>
+              {createdId ? "Повторить загрузку" : "Отправить с файлами"}
+            </button>}
+            <button className={files.length ? "btn ghost" : "btn"} disabled={busy} onClick={() => submitRequest(false)}>
+              {createdId ? "Открыть заявку" : "Отправить без файлов"}
+            </button>
+            {!createdId && <Back onClick={() => {
+              if (busy) return;
+              setError("");
+              setAttachmentStep(null);
+            }} />}
+          </section>
+        )}
       </div>
-      <form className="composer field" onSubmit={send}>
+      <form hidden={Boolean(attachmentStep)} className="composer field" onSubmit={send}>
         <label className="car-choice">
           <Icon name="car" />
           <span>{selectedCar ? selectedCar.brand + " " + selectedCar.model : "Автомобиль"}</span>
