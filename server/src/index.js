@@ -147,8 +147,56 @@ app.get("/api/workshops", auth, (_req, res) => {
   res.json(db.prepare("SELECT * FROM workshops ORDER BY id").all());
 });
 
+db.exec(`CREATE TABLE IF NOT EXISTS car_details (
+  car_id INTEGER PRIMARY KEY REFERENCES cars(id) ON DELETE CASCADE,
+  mileage INTEGER, targets TEXT, notes TEXT, photo BLOB, mime TEXT, revision INTEGER DEFAULT 0
+)`);
+
+const carQuery = `SELECT c.*, d.mileage, d.targets, d.notes, d.revision
+  FROM cars c LEFT JOIN car_details d ON c.id = d.car_id WHERE c.user_id = ?`;
+const validKm = value => Number.isSafeInteger(value) && value >= 0 && value <= 99999999;
+function readCar(row) {
+  return { ...row, notes: JSON.parse(row.notes || "[]"), targets: JSON.parse(row.targets || "{}") };
+}
+
 app.get("/api/cars", auth, (req, res) => {
-  res.json(db.prepare("SELECT * FROM cars WHERE user_id = ? ORDER BY id DESC").all(req.user.id));
+  res.json(db.prepare(carQuery + " ORDER BY c.id DESC").all(req.user.id).map(readCar));
+});
+
+const photoUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 12 * 1024 * 1024 } });
+app.post("/api/cars/:id/details", auth, requireRole("client"), photoUpload.single("photo"), (req, res) => {
+  const id = Number(req.params.id);
+  const car = db.prepare(carQuery + " AND c.id = ?").get(req.user.id, id);
+  if (!car) return res.status(404).json({ error: "Автомобиль не найден" });
+  const { mileage, targets, notes } = req.body;
+  if (mileage !== undefined && !validKm(mileage)) return res.status(400).json({ error: "Проверьте пробег" });
+  if (targets !== undefined && (!targets || typeof targets !== "object" || Array.isArray(targets) ||
+      Object.keys(targets).length > 20 || !Object.values(targets).every(validKm))) {
+    return res.status(400).json({ error: "Проверьте пробег замены" });
+  }
+  if (notes !== undefined && (!Array.isArray(notes) || notes.length > 100 ||
+      notes.some(note => typeof note !== "string" || note.length > 2000))) {
+    return res.status(400).json({ error: "Проверьте список рекомендаций" });
+  }
+  if (req.file && !["image/jpeg", "image/png", "image/webp"].includes(req.file.mimetype)) {
+    return res.status(400).json({ error: "Выберите JPG, PNG или WebP" });
+  }
+  db.prepare(`INSERT INTO car_details (car_id, mileage, targets, notes, photo, mime, revision)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(car_id) DO UPDATE SET
+      mileage = COALESCE(excluded.mileage, mileage), targets = COALESCE(excluded.targets, targets),
+      notes = COALESCE(excluded.notes, notes), photo = COALESCE(excluded.photo, photo),
+      mime = COALESCE(excluded.mime, mime), revision = revision + excluded.revision`)
+    .run(id, mileage ?? null, targets ? JSON.stringify(targets) : null, notes ? JSON.stringify(notes) : null,
+      req.file?.buffer ?? null, req.file?.mimetype ?? null, req.file ? 1 : 0);
+  res.json(readCar(db.prepare(carQuery + " AND c.id = ?").get(req.user.id, id)));
+});
+
+app.get("/api/cars/:id/photo", auth, (req, res) => {
+  const data = db.prepare(`SELECT d.photo, d.mime FROM car_details d JOIN cars c ON c.id = d.car_id
+    WHERE c.user_id = ? AND c.id = ?`).get(req.user.id, Number(req.params.id));
+  if (!data?.photo) return res.sendStatus(404);
+  res.set({ "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" }).type(data.mime).send(data.photo);
 });
 
 app.post("/api/cars", auth, requireRole("client"), (req, res) => {
@@ -158,10 +206,16 @@ app.post("/api/cars", auth, requireRole("client"), (req, res) => {
   const plate = String(req.body?.plate || "").trim();
   const vin = String(req.body?.vin || "").trim().toUpperCase();
   if (!brand || !model || !year || year < 1970 || year > 2027) return res.status(400).json({ error: "Проверьте марку, модель и год" });
-  const result = db.prepare(
-    "INSERT INTO cars (user_id, brand, model, year, plate, vin, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)"
-  ).run(req.user.id, brand, model, year, plate, vin, now());
-  res.json(db.prepare("SELECT * FROM cars WHERE id = ?").get(Number(result.lastInsertRowid)));
+  const mileage = req.body.mileage;
+  if (mileage !== undefined && !validKm(mileage)) return res.status(400).json({ error: "Проверьте пробег" });
+  const id = db.transaction(() => {
+    const result = db.prepare(
+      "INSERT INTO cars (user_id, brand, model, year, plate, vin, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)"
+    ).run(req.user.id, brand, model, year, plate, vin, now());
+    if (mileage !== undefined) db.prepare("INSERT INTO car_details (car_id, mileage) VALUES (?, ?)").run(result.lastInsertRowid, mileage);
+    return result.lastInsertRowid;
+  })();
+  res.json(readCar(db.prepare(carQuery + " AND c.id = ?").get(req.user.id, id)));
 });
 
 app.post("/api/ai/chat", auth, requireRole("client"), async (req, res) => {

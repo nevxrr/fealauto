@@ -1,6 +1,6 @@
 import "@fontsource-variable/unbounded";
 import "@fontsource-variable/manrope";
-import logo from "./feal.png";
+import Dashboard from "./Dashboard";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Navigate, Route, Routes, useLocation, useNavigate, useParams } from "react-router-dom";
 import { prefetch, updateQuery, useQuery } from "./queries.js";
@@ -35,7 +35,7 @@ function Back({ onClick }) {
 }
 
 function Logo({ compact = false }) {
-  return <img className={compact ? "logo compact" : "logo"} src={logo} alt="FEAL EXPERT" />;
+  return <div className={compact ? "logo compact" : "logo"}><b>FEAL</b>EXPERT</div>;
 }
 
 function useSession() {
@@ -129,9 +129,12 @@ function Shell({ user, children }) {
       ? [["/", "Заявки", "requests"], ["/garage", "Сервис", "garage"], ["/profile", "Профиль", "user"]]
       : [["/", "Очередь", "requests"], ["/garage", "Сервисы", "garage"], ["/profile", "Профиль", "user"]];
   const path = location.pathname;
+  const [selectedId, setSelectedId] = useState("");
+  const client = user.role === "client";
+  const chatOpen = client && path === "/new";
   return (
     <div className="page">
-      <div className={path === "/" && user.role === "client" ? "phone client-home" : "phone"}>
+      <div className={chatOpen ? "phone chat-open" : "phone"}>
         <header className="topbar">
           <Logo compact />
           <button className="quiet" type="button" onClick={() => path !== "/profile" && navigate("/profile")}>
@@ -152,15 +155,18 @@ function Shell({ user, children }) {
             </button>
           )}
         </nav>
-        {user.role === "client" && <main className="conversation" hidden={path !== "/"}>
-          <NewRequest user={user} active={path === "/"} />
+        {client && <main className="conversation" hidden={!chatOpen}>
+          <div className="chat-bar"><Back /><h1>Запись в сервис</h1></div>
+          <NewRequest user={user} active={chatOpen} selectedId={selectedId} setSelectedId={setSelectedId} />
         </main>}
-        {(path !== "/" || user.role !== "client") && (
-          <main className="screen" key={path}>
-            {path !== "/" && !path.startsWith("/garage") && <Back />}
-            {children}
-          </main>
-        )}
+        {!chatOpen && <main className="screen" key={path}>
+          {path !== "/" && !path.startsWith("/garage") && <Back />}
+          {client && path === "/" ?
+            <Dashboard user={user} selectedId={selectedId} selectCar={setSelectedId}
+              addForm={onAdded => <Garage user={user} onAdded={onAdded} />}
+              renderRequest={item => <RequestCard key={item.id} item={item} />} />
+            : children}
+        </main>}
       </div>
     </div>
   );
@@ -207,11 +213,12 @@ const carFields = [
   ["brand", "Марка", "Например, Toyota"],
   ["model", "Модель", "Например, Camry"],
   ["year", "Год выпуска", "ГГГГ"],
+  ["mileage", "Пробег, км", "Текущий пробег"],
   ["plate", "Госномер", "Необязательно"],
   ["vin", "VIN", "Необязательно"]
 ];
 
-function Garage({ user }) {
+function Garage({ user, onAdded }) {
   const client = user.role === "client";
   const { data: rows, error: loadError } = useQuery(client ? "/api/cars" : "/api/workshops");
   const [form, setForm] = useState({});
@@ -234,10 +241,11 @@ function Garage({ user }) {
     const token = getToken();
     try {
       const car = await api("/api/cars", {
-        method: "POST", body: JSON.stringify({ ...form, year: Number(form.year) })
+        method: "POST", body: JSON.stringify({ ...form, mileage: Number(form.mileage), year: Number(form.year) })
       });
       if (token !== getToken()) return;
       updateQuery("/api/cars", rows => rows ? [car, ...rows.filter(row => row.id !== car.id)] : rows);
+      onAdded?.(car);
       if (fromChat) {
         navigate(-1);
         return;
@@ -250,13 +258,13 @@ function Garage({ user }) {
 
   return (
     <>
-      <Back onClick={details ? () => { setDetails(false); setError(""); } : undefined} />
-      <h1>{user.role === "client" ? "Гараж" : "Партнёрские сервисы"}</h1>
+      {(!onAdded || details) && <Back onClick={details ? () => { setDetails(false); setError(""); } : undefined} />}
+      {!onAdded && <h1>{user.role === "client" ? "Гараж" : "Партнёрские сервисы"}</h1>}
       <CollectionStatus data={rows} error={loadError} />
       {!client && rows?.map(shop => <article className="card" key={shop.id}>
         <strong>{shop.name}</strong><p className="muted">{shop.area} · {shop.services}</p><p>{shop.phone}</p>
       </article>)}
-      {client && !details && !fromChat && rows?.map(car => (
+      {client && !onAdded && !details && !fromChat && rows?.map(car => (
         <article className="tile" key={car.id}>
           <span className="glyph"><Icon name="car" /></span>
           <span><strong>{car.brand} {car.model}</strong><p className="muted">{[car.year, car.plate].filter(Boolean).join(" · ")}</p></span>
@@ -267,7 +275,8 @@ function Garage({ user }) {
         <p className="muted">{details ? form.brand + " " + form.model : "Шаг 1 из 2"}</p>
         {(details ? carFields.slice(3) : carFields.slice(0, 3)).map(([key, title, placeholder]) => (
           <label key={key}>{title}
-            <input value={form[key] || ""} placeholder={placeholder} required={!details}
+            <input value={form[key] || ""} placeholder={placeholder} required={!details || key === "mileage"}
+              {...(key === "mileage" ? { type: "number", min: 0, max: 99999999, inputMode: "numeric" } : {})}
               {...(key === "year" ? { type: "number", min: 1970, max: 2027, inputMode: "numeric" } : {})}
               onChange={e => setForm({ ...form, [key]: e.target.value })} />
           </label>
@@ -299,11 +308,10 @@ function Requests() {
   );
 }
 
-function NewRequest({ user, active }) {
+function NewRequest({ user, active, selectedId, setSelectedId }) {
   const hintsEnabled = localStorage.getItem("repair-hints:" + user.login) !== "off";
   const navigate = useNavigate();
   const { data: cars } = useQuery("/api/cars", active);
-  const [selectedId, setSelectedId] = useState("");
   const selectedCar = cars?.find(car => String(car.id) === selectedId) || cars?.[0];
   const carId = selectedCar ? String(selectedCar.id) : "";
   const beforeAdd = useRef(null);
@@ -369,7 +377,7 @@ function NewRequest({ user, active }) {
     setFiles([]);
     setCreatedId(null);
     setError("");
-    if (window.location.hash === "#/" || !window.location.hash) navigate(`/requests/${id}`);
+    if (window.location.hash === "#/new") navigate(`/requests/${id}`, { replace: true });
   }
 
   function selectFiles(event) {

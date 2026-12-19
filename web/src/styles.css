@@ -353,8 +353,6 @@ button:disabled { cursor: default; }
 }
 @keyframes pulse { from { opacity: .25; } to { transform: translateY(-4px); } }
 @media (max-width: 759px) {
-  .client-home { background: white; }
-  .client-home .topbar { display: none; }
   .nav { background: #ffffff; padding-top: 6px; border-color: #e1e4e9; }
   .nav button { color: #5d667a; font-size: 11px; gap: 2px; }
   .nav button span { display: grid; place-items: center; width: 52px; height: 31px; border-radius: 10px; }
@@ -501,8 +499,6 @@ h1 { font-size: clamp(22px, 6vw, 28px); }
 .nav button, .account button, .examples button { transition: color .2s, background-color .2s, transform .2s; }
 .nav button:active, .account button:active, .examples button:active { transform: scale(.96); }
 .nav button span { display: grid; place-items: center; }
-.client-home { height: 100dvh; background: white; }
-.page:has(.client-home) { background: white; }
 .conversation:not([hidden]) {
   display: flex;
   flex-direction: column;
@@ -671,3 +667,131 @@ h1 { font-size: clamp(22px, 6vw, 28px); }
 .attachments li button { border: 0; background: none; min-height: 44px; min-width: 44px; font-size: 22px; color: var(--ink); }
 .attachments .error { margin-top: 12px; }
 .attachments .back { display: flex; align-items: center; gap: 6px; min-height: 44px; margin: 4px 0 0; }
+
+/* FEAL Auto */
+:root {
+  color-scheme: dark;
+  --ink: #f7f8ff;
+  --muted: #b6bfd1;
+  --line: #ffffff20;
+  --danger: #ff979d;
+  --ok: #8fc4ff;
+  --glass: linear-gradient(125deg, #ffffff12, #ffffff04), #1a202bd4;
+  --accent: #76b8ff;
+  background: #0c0f16;
+  color: var(--ink);
+}
+body {
+  background: radial-gradient(ellipse at 10% -15%, #75605188, transparent 55%),
+    radial-gradient(ellipse at 100% 55%, #21427055, transparent 60%), #0c0f16;
+  background-attachment: fixed;
+}
+button, input, textarea, select { color: inherit; }
+.logo { font: 400 26px var(--display); letter-spacing: -.06em; width: auto; }
+.logo b { color: #3698ff; }
+.logo.compact { font-size: 19px; }
+.topbar, .account .card button + button { border-color: var(--line); }
+.login, .card, .tile, .account .card, .guide, .chat .bubble, .metrics button, .nav::before, .phone .nav .account-link, dialog {
+  background: var(--glass);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  box-shadow: inset 0 1px #ffffff0f, 0 8px 26px #0002;
+  backdrop-filter: blur(20px);
+}
+.login { border: 0; }
+.account, .account button, .tabs button, .field .icon, .quiet, .screen .back, .back, .vehicle-form label, .account .details { color: var(--ink); }
+.field, .auth .field, .tabs, .vehicle-form input, .vehicle-form textarea, .quiet, .btn.ghost, .examples button {
+  background: #151a25;
+  border: 1px solid #ffffff25;
+  color: var(--ink);
+}
+.field input::placeholder, .field textarea::placeholder, .auth .field input::placeholder, input::placeholder { color: #929eb3; }
+.field input, .field select, .field textarea { color: var(--ink); }
+option { background: #161c28; }
+.nav button, .phone .nav button { color: #b2bbcb; }
+.phone .nav button.active, .phone .nav button:hover { color: var(--accent); }
+.nav button.active { background: #006ef31a; }
+.phone .nav::before, .phone .nav .account-link { background: #191f2be8; }
+.phone .nav .account-link.active { border-color: #428ffa; }
+.glyph, .avatar, .account .card .icon, .glyph .icon, .badge, .badge.ok, .car-choice, .attachment-picker, .chat .thinking {
+  background: #238aff26;
+  color: var(--accent);
+}
+.glyph .icon { background: none; }
+.error, .btn.danger { background: #44242e; color: var(--danger); border-color: #ff858533; }
+.badge.warn { background: #ffb65422; color: #ffcf95; }
+.chat .bubble.user { background: #005dc9; }
+.chat-open { height: 100dvh; }
+.chat-open .nav, .chat-open .topbar { display: none; }
+.chat-open .conversation { padding-bottom: max(14px, env(safe-area-inset-bottom)); }
+.chat-bar { width: min(100%,760px); margin: 0 auto; display: flex; align-items: center; gap: 20px; padding: 18px 0 0; }
+.chat-bar h1 { margin: 0; font-size: 17px; }
+.chat-bar .back, .attachments .back { display: flex; gap: 4px; align-items: center; color: var(--accent); margin: 0; min-height: 40px; }
+.waves { opacity: .4; background: linear-gradient(transparent, #006ef328); }
+.conversation .composer { background: #171d29ee; border-color: #ffffff38; box-shadow: 0 8px 30px #0003; }
+.screen:has(.dashboard) { padding: 24px 16px calc(var(--dock, 0px) + 18px); width: 100%; margin: 0 auto; }
+.dashboard h1 { font-size: clamp(20px,5vw,30px); letter-spacing: -.045em; margin: 0 4px 24px; }
+.dashboard-grid { display: grid; grid-template-columns: minmax(0,1fr); gap: 12px; }
+.carousel {
+  display: flex;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+  align-items: flex-start;
+}
+.carousel > article { flex: 0 0 100%; min-width: 0; scroll-snap-align: start; scroll-snap-stop: always; }
+.vehicle { text-align: center; }
+.vehicle h2 { font-size: clamp(18px,5vw,26px); margin-bottom: 8px; }
+.plate { display: inline-block; font-size: 13px; font-weight: 750; padding: 5px 13px; background: #ffffff15; border: 1px solid #ffffff21; border-radius: 9px; letter-spacing: .06em; }
+.car-picture {
+  position: relative; display: grid; place-items: center;
+  height: clamp(136px, 42vw, 248px); margin: 6px 0 16px;
+  background: radial-gradient(ellipse at 50% 70%, #b6977740, transparent 67%);
+}
+.car-picture img { width: 100%; height: 100%; position: absolute; object-fit: contain; border-radius: 20px; filter: drop-shadow(0 10px 6px #0005); }
+.car-picture span, .dismiss {
+  display: flex; gap: 8px; align-items: center; padding: 10px;
+  border: 1px solid var(--line); background: #202739dc; border-radius: 22px;
+}
+.car-picture img + span { position: absolute; bottom: 0; right: 3px; }
+.car-picture input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.metrics { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 9px; }
+.metrics button {
+  display: grid; grid-template-columns: 1fr auto; align-items: center; text-align: left;
+  border-radius: 20px; padding: 14px; gap: 7px 3px;
+  background: linear-gradient(125deg,#ffffff1e,#ffffff07), #ffffff04;
+  transition: background .2s, transform .2s;
+}
+.metrics button:active { transform: scale(.97); }
+.metrics svg { grid-area: 1 / 2; width: 18px; height: 18px; color: var(--accent); }
+.metrics span { color: #d3dae7; font-size: clamp(11px,3vw,14px); font-weight: 600; }
+.metrics strong { grid-column: span 2; font: 500 clamp(15px,4vw,20px) var(--display); letter-spacing: -.04em; }
+.pager { display: flex; justify-content: center; align-items: center; margin: 3px auto 0; }
+.pager button { display: grid; place-items: center; height: 32px; width: 31px; border: 0; background: transparent; color: var(--muted); }
+.pager button:empty::after { content: ""; height: 6px; width: 6px; border-radius: 10px; background: #818ba1; }
+.pager button[aria-current=true]:empty::after { width: 21px; background: #61afff; }
+.pager button[aria-current=true] { color: var(--accent); }
+.booking > .btn { margin: 0; min-height: 56px; justify-content: space-between; padding: 0 20px; border-radius: 18px; font: 500 15px var(--display); box-shadow: 0 8px 32px #006ef32b; }
+.booking h2 { margin: 24px 0 12px; font-size: 17px; }
+.booking .empty { color: var(--muted); font-size: 14px; }
+dialog { width: min(92vw,460px); max-height: 85dvh; padding: 22px; border-radius: 26px; background-color: #141a25; }
+dialog::backdrop { background: #030613a8; backdrop-filter: blur(6px); }
+.dismiss { float: right; padding: 7px; }
+.dismiss svg { width: 17px; height: 17px; }
+dialog h2 { margin: 5px 36px 22px 0; }
+dialog small { display: block; color: var(--accent); font-size: 13px; }
+.vehicle-form textarea { width: 100%; border-radius: 14px; padding: 12px; margin-top: 8px; font-size: 16px; }
+@media (min-width: 760px) {
+  .screen:has(.dashboard) { padding: 36px 4%; }
+  .dashboard-grid { grid-template-columns: minmax(0,1.35fr) minmax(0,1fr); gap: 5%; }
+  .booking { padding-top: 4px; }
+}
+
+@media (max-width: 759px) {
+  .phone .nav button.active:not(.account-link) { background: transparent; }
+}
+.quiet .icon { color: currentColor; }
+.vehicle-form input::placeholder { color: #a4afbf; }
+.booking .card strong { font-weight: 650; }
+.booking .card .muted { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
