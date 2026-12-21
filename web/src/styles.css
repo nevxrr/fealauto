@@ -791,11 +791,43 @@ option { background: #161c28; }
 .metrics svg { grid-area: 1 / 2; width: 18px; height: 18px; color: var(--accent); }
 .metrics span { color: #d3dae7; font-size: clamp(11px,3vw,14px); font-weight: 600; }
 .metrics strong { grid-column: span 2; font: 500 clamp(15px,4vw,20px) var(--display); letter-spacing: -.04em; }
-.pager { display: flex; justify-content: center; align-items: center; margin: 3px auto 0; }
-.pager button { display: grid; place-items: center; height: 32px; width: 31px; border: 0; background: transparent; color: var(--muted); }
-.pager button:empty::after { content: ""; height: 6px; width: 6px; border-radius: 10px; background: #818ba1; }
-.pager button[aria-current=true]:empty::after { width: 21px; background: #61afff; }
-.pager button[aria-current=true] { color: var(--accent); }
+.pager {
+  --pager-step: 31px;
+  position: relative;
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  margin: 3px auto 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.pager button {
+  display: grid;
+  place-items: center;
+  height: 32px;
+  flex: 0 0 var(--pager-step);
+  width: var(--pager-step);
+  border: 0;
+  background: transparent;
+}
+.pager button::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #818ba1;
+}
+.pager-indicator {
+  position: absolute;
+  top: 13px;
+  left: calc((var(--pager-step) - 21px) / 2);
+  width: calc(21px + (var(--pager-end, 0) - var(--pager-start, 0)) * var(--pager-step));
+  height: 6px;
+  transform: translateX(calc(var(--pager-start, 0) * var(--pager-step)));
+  border-radius: 10px;
+  background: #61afff;
+  pointer-events: none;
+}
 .booking > .btn { margin: 0; min-height: 56px; justify-content: space-between; padding: 0 20px; border-radius: 18px; font: 500 15px var(--display); box-shadow: 0 8px 32px #006ef32b; }
 .booking h2 { margin: 24px 0 12px; font-size: 17px; }
 .booking .empty { color: var(--muted); font-size: 14px; }
@@ -829,12 +861,15 @@ dialog small { display: block; color: var(--accent); font-size: 13px; }
 }
 .booking .card .muted { display: none; }
 
+.add-vehicle-slide { text-align: center; }
+.add-vehicle-slide h2 { font-size: clamp(18px, 5vw, 26px); }
+.add-vehicle-slide p { margin: 0; color: var(--muted); font-size: 14px; }
 .add-vehicle {
   position: relative;
   display: grid;
   place-items: center;
   width: 100%;
-  min-height: clamp(240px, 71vw, 430px);
+  min-height: clamp(175px, 54vw, 330px);
   padding: 18px 10px;
   border: 0;
   border-radius: 22px;

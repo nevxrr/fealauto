@@ -187,6 +187,7 @@ export default function Dashboard({ user, selectedId, selectCar, addForm, render
   const active = requests?.filter(row => row.status !== "paid");
   const navigate = useNavigate();
   const track = useRef(null);
+  const indicator = useRef(null);
   const addDialog = useRef(null);
   const [formOpen, setFormOpen] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -201,7 +202,11 @@ export default function Dashboard({ user, selectedId, selectCar, addForm, render
   useLayoutEffect(() => {
     const node = track.current;
     if (!node) return;
-    const align = () => { node.scrollLeft = index * node.getBoundingClientRect().width; };
+    const align = () => {
+      node.scrollLeft = index * node.getBoundingClientRect().width;
+      indicator.current?.style.setProperty("--pager-start", index);
+      indicator.current?.style.setProperty("--pager-end", index);
+    };
     align();
     window.addEventListener("resize", align);
     return () => window.removeEventListener("resize", align);
@@ -218,7 +223,12 @@ export default function Dashboard({ user, selectedId, selectCar, addForm, render
           <div className="carousel" ref={track} onScroll={event => {
             const node = event.currentTarget;
             const width = node.getBoundingClientRect().width;
-            const slide = Math.round(node.scrollLeft / width);
+            const position = Math.min(cars.length, Math.max(0, node.scrollLeft / width));
+            const start = Math.floor(position);
+            const fraction = position - start;
+            indicator.current?.style.setProperty("--pager-start", start + Math.max(0, fraction * 2 - 1));
+            indicator.current?.style.setProperty("--pager-end", start + Math.min(1, fraction * 2));
+            const slide = Math.round(position);
             if (Math.abs(node.scrollLeft - slide * width) > 1) return;
             setAdding(slide === cars.length);
             if (cars[slide]) selectCar(String(cars[slide].id));
@@ -226,7 +236,9 @@ export default function Dashboard({ user, selectedId, selectCar, addForm, render
             {cars.map((car, i) => <article key={car.id} inert={index === i ? undefined : ""}>
               <Vehicle car={car} requests={requests} onColor={updateColor} />
             </article>)}
-            <article inert={adding || !cars.length ? undefined : ""}>
+            <article className="add-vehicle-slide" inert={adding || !cars.length ? undefined : ""}>
+              <h2>Добавить автомобиль</h2>
+              <p>Нажмите на машину, чтобы добавить её</p>
               <button type="button" className="add-vehicle" aria-label="Добавить автомобиль" onClick={() => {
                 setFormOpen(true);
                 addDialog.current.showModal();
@@ -237,8 +249,9 @@ export default function Dashboard({ user, selectedId, selectCar, addForm, render
             </article>
           </div>
           {cars.length > 0 && <div className="pager">
+            <span className="pager-indicator" ref={indicator} aria-hidden="true" />
             {cars.map((car, i) => <button key={car.id} aria-label={car.brand + " " + car.model} aria-current={index === i} onClick={() => scrollToSlide(i)} />)}
-            <button aria-label="Слайд добавления автомобиля" aria-current={adding} onClick={() => scrollToSlide(cars.length)}><Plus size={17} /></button>
+            <button aria-label="Слайд добавления автомобиля" aria-current={adding} onClick={() => scrollToSlide(cars.length)} />
           </div>}
         </> : <p>{error || "Загрузка…"}</p>}
       </section>
