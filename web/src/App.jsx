@@ -673,12 +673,8 @@ function Profile({ user, onLogout }) {
         </button>
         {user.role === "client" && <div className="card">
           <button onClick={() => navigate("/garage")}><Icon name="car" />Мои автомобили</button>
-          <button onClick={() => navigate("/requests")}><Icon name="requests" />Мои заявки</button>
         </div>}
         <div className="card">
-          <button onClick={() => navigate("/profile/details")}>
-            <Icon name="user" /><span>Профиль<small>Имя, телефон, логин</small></span>
-          </button>
           <button onClick={() => navigate("/profile/settings")}>
             <Icon name="settings" /><span>Настройки<small>Подсказки в чате</small></span>
           </button>
@@ -694,11 +690,14 @@ function Profile({ user, onLogout }) {
       </div>}
       {panel === "Настройки" && <label className="card preference">
         Показывать примеры в чате
-        <input type="checkbox" role="switch" checked={hints} onChange={event => {
-          const enabled = event.target.checked;
-          localStorage.setItem(key, enabled ? "on" : "off");
-          setHints(enabled);
-        }} />
+        <span className="preference-switch">
+          <input type="checkbox" role="switch" checked={hints} onChange={event => {
+            const enabled = event.target.checked;
+            localStorage.setItem(key, enabled ? "on" : "off");
+            setHints(enabled);
+          }} />
+          <span className="preference-track" aria-hidden="true" />
+        </span>
       </label>}
     </div>
   );
