@@ -828,3 +828,42 @@ dialog small { display: block; color: var(--accent); font-size: 13px; }
   font-weight: 650;
 }
 .booking .card .muted { display: none; }
+
+.add-vehicle {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: clamp(240px, 71vw, 430px);
+  padding: 18px 10px;
+  border: 0;
+  border-radius: 22px;
+  background: transparent;
+}
+.add-vehicle img {
+  grid-area: 1 / 1;
+  width: 100%;
+  filter: drop-shadow(0 13px 10px #0007);
+}
+.add-vehicle span {
+  grid-area: 1 / 1;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  color: white;
+  background: var(--blue);
+  box-shadow: 0 5px 16px #0c0f1666;
+}
+.add-vehicle:focus-visible { outline-offset: -3px; }
+.add-vehicle-dialog .vehicle-form {
+  clear: both;
+  margin: 0;
+  padding: 0;
+  background: none;
+  border: none;
+  box-shadow: none;
+  backdrop-filter: none;
+}

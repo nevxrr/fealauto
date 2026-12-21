@@ -4,6 +4,7 @@ import { api, apiBase, getToken } from "./api";
 import { ArrowUpRight, Camera, ChevronRight, ClipboardCheck, Droplets, Gauge, Plus, Wrench, X } from "lucide-react";
 import { useQuery, updateQuery } from "./queries";
 import volvo from "./volvo.png";
+import coveredCar from "./covered-car.webp";
 
 const liquids = ["Моторное масло", "Масло в коробке", "Тормозная жидкость", "Антифриз", "Жидкость ГУР"];
 const completed = ["accepted_by_client", "paid"];
@@ -186,6 +187,8 @@ export default function Dashboard({ user, selectedId, selectCar, addForm, render
   const active = requests?.filter(row => row.status !== "paid");
   const navigate = useNavigate();
   const track = useRef(null);
+  const addDialog = useRef(null);
+  const [formOpen, setFormOpen] = useState(false);
   const [adding, setAdding] = useState(false);
   const [colors, setColors] = useState({});
   function updateColor(id, color) {
@@ -223,15 +226,19 @@ export default function Dashboard({ user, selectedId, selectCar, addForm, render
             {cars.map((car, i) => <article key={car.id} inert={index === i ? undefined : ""}>
               <Vehicle car={car} requests={requests} onColor={updateColor} />
             </article>)}
-            <article inert={adding || !cars.length ? undefined : ""}>{addForm(car => {
-              setAdding(false);
-              selectCar(String(car.id));
-              track.current.scrollLeft = 0;
-            })}</article>
+            <article inert={adding || !cars.length ? undefined : ""}>
+              <button type="button" className="add-vehicle" aria-label="Добавить автомобиль" onClick={() => {
+                setFormOpen(true);
+                addDialog.current.showModal();
+              }}>
+                <img src={coveredCar} alt="" draggable={false} />
+                <span aria-hidden="true"><Plus size={28} strokeWidth={2} /></span>
+              </button>
+            </article>
           </div>
           {cars.length > 0 && <div className="pager">
             {cars.map((car, i) => <button key={car.id} aria-label={car.brand + " " + car.model} aria-current={index === i} onClick={() => scrollToSlide(i)} />)}
-            <button aria-label="Добавить автомобиль" aria-current={adding} onClick={() => scrollToSlide(cars.length)}><Plus size={17} /></button>
+            <button aria-label="Слайд добавления автомобиля" aria-current={adding} onClick={() => scrollToSlide(cars.length)}><Plus size={17} /></button>
           </div>}
         </> : <p>{error || "Загрузка…"}</p>}
       </section>
@@ -243,5 +250,13 @@ export default function Dashboard({ user, selectedId, selectCar, addForm, render
         {active?.map(renderRequest)}
       </section>
     </div>
+    <dialog className="add-vehicle-dialog" ref={addDialog} aria-label="Добавить автомобиль" onClose={() => setFormOpen(false)}>
+      <button type="button" className="dismiss" aria-label="Закрыть" onClick={() => addDialog.current.close()}><X /></button>
+      {formOpen && addForm(car => {
+        setAdding(false);
+        selectCar(String(car.id));
+        addDialog.current.close();
+      })}
+    </dialog>
   </div>;
 }
