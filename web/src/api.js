@@ -19,7 +19,10 @@ export async function api(path, options = {}) {
   if (token) headers.Authorization = `Bearer ${token}`;
   if (options.body && !(options.body instanceof FormData)) headers["Content-Type"] = "application/json";
   const response = await fetch(`${apiBase()}${path}`, { ...options, headers });
-  const data = await response.json().catch(() => ({}));
+  const data = await response.json().catch((error) => {
+    if (options.signal?.aborted) throw error;
+    return {};
+  });
   if (!response.ok) throw new Error(data.error || "Ошибка запроса");
   return data;
 }

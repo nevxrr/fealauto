@@ -60,6 +60,7 @@ function AuthScreen({ onAuth }) {
 
   async function submit(event) {
     event.preventDefault();
+    if (busy) return;
     if (personal) {
       if (form.name.trim().length < 2 || /\d/.test(form.name)) return setError("Укажите имя без цифр");
       if (form.phone.replace(/\D/g, "").length < 10) return setError("Проверьте номер телефона");
@@ -69,14 +70,19 @@ function AuthScreen({ onAuth }) {
     }
     setBusy(true);
     setError("");
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 12000);
     try {
       const path = mode === "login" ? "/api/auth/login" : "/api/auth/register";
-      const data = await api(path, { method: "POST", body: JSON.stringify(form) });
+      const data = await api(path, { method: "POST", body: JSON.stringify(form), signal: controller.signal });
       setToken(data.token);
       onAuth(data.user);
     } catch (err) {
-      setError(err.message);
+      setError(controller.signal.aborted
+        ? "Сервер долго не отвечает. Попробуйте ещё раз."
+        : err instanceof TypeError ? "Не удалось связаться с сервером. Проверьте подключение и повторите попытку." : err.message);
     } finally {
+      clearTimeout(timeout);
       setBusy(false);
     }
   }
