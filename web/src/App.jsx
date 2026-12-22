@@ -8,7 +8,7 @@ import { api, getToken, mediaUrl, setToken } from "./api.js";
 import { money, STATUS } from "./status.js";
 
 import {
-  ArrowLeft, ArrowUp, CarFront, ChevronDown, ClipboardList, Eye, EyeOff,
+  X, ChevronLeft, ArrowLeft, ArrowUp, CarFront, ChevronDown, ClipboardList, Eye, EyeOff,
   House, LockKeyhole, Paperclip, Phone, Settings2, Sparkles, UserRound, Warehouse
 } from "lucide-react";
 
@@ -163,7 +163,7 @@ function Shell({ user, children }) {
           {path !== "/" && !path.startsWith("/garage") && <Back />}
           {client && path === "/" ?
             <Dashboard user={user} selectedId={selectedId} selectCar={setSelectedId}
-              addForm={onAdded => <Garage user={user} onAdded={onAdded} />}
+              addForm={onAdded => <VehicleWizard onAdded={onAdded} />}
               renderRequest={item => <RequestCard key={item.id} item={item} />} />
             : children}
         </main>}
@@ -214,78 +214,115 @@ const carFields = [
   ["model", "Модель", "Например, Camry"],
   ["year", "Год выпуска", "ГГГГ"],
   ["mileage", "Пробег, км", "Текущий пробег"],
-  ["plate", "Госномер", "Необязательно"],
-  ["vin", "VIN", "Необязательно"]
 ];
 
-function Garage({ user, onAdded }) {
+function Garage({ user }) {
   const client = user.role === "client";
-  const { data: rows, error: loadError } = useQuery(client ? "/api/cars" : "/api/workshops");
-  const [form, setForm] = useState({});
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [details, setDetails] = useState(false);
+  const { data: rows, error } = useQuery(client ? "/api/cars" : "/api/workshops");
+  const dialog = useRef(null);
   const navigate = useNavigate();
-  const location = useLocation();
-  const fromChat = location.state?.fromChat;
-  async function add(event) {
-    event.preventDefault();
-    if (busy) return;
+  const fromChat = useLocation().state?.fromChat;
+  const [open, setOpen] = useState(Boolean(fromChat));
+  useEffect(() => {
+    if (open && dialog.current && !dialog.current.open) dialog.current.showModal();
+  }, [open]);
+  return <>
+    <Back />
+    <h1>{client ? "Гараж" : "Партнёрские сервисы"}</h1>
+    <CollectionStatus data={rows} error={error} />
+    {!client && rows?.map(shop => <article className="card" key={shop.id}>
+      <strong>{shop.name}</strong><p className="muted">{shop.area} · {shop.services}</p><p>{shop.phone}</p>
+    </article>)}
+    {client && <>
+      {rows?.map(car => <article className="tile" key={car.id}>
+        <span className="glyph"><Icon name="car" /></span>
+        <span><strong>{car.brand} {car.model}</strong><p className="muted">{[car.year, car.plate].filter(Boolean).join(" · ")}</p></span>
+      </article>)}
+      <button className="btn" onClick={() => setOpen(true)}>Добавить автомобиль</button>
+      <dialog className="add-vehicle-dialog" aria-label="Добавить автомобиль" ref={dialog}
+        onClose={() => { setOpen(false); if (fromChat) navigate(-1); }}>
+        <button className="dismiss" aria-label="Закрыть" onClick={() => dialog.current.close()}><X /></button>
+        {open && <VehicleWizard onAdded={() => dialog.current?.close()} />}
+      </dialog>
+    </>}
+  </>;
+}
+
+function VehicleWizard({ onAdded }) {
+  const [form, setForm] = useState({ vin: "", plate: "" });
+  const [step, setStep] = useState("vin");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [hint, setHint] = useState("");
+  const vin = step === "vin";
+  const details = step === "details";
+  const direct = step === "direct";
+  const field = vin ? "vin" : "plate";
+  const valid = vin ? /^[A-HJ-NPR-Z0-9]{17}$/.test(form.vin) : /^[А-ЯA-Z0-9]{4,12}$/.test(form.plate);
+  function go(next) {
     setError("");
-    if (!details) {
-      if (!form.brand?.trim() || !form.model?.trim()) return setError("Укажите марку и модель");
-      setDetails(true);
-      return;
+    setStep(next);
+  }
+  async function submit(event) {
+    event.preventDefault();
+    if (busy || (!details && !valid)) return;
+    if (!vin && !details) {
+      if (direct) {
+        setForm({ plate: form.plate, vin: "", mileage: form.mileage });
+        setHint("");
+      }
+      return go("details");
     }
     setBusy(true);
+    setError("");
     const token = getToken();
     try {
+      if (vin) {
+        const data = await api("/api/cars/vin", { method: "POST", body: JSON.stringify({ vin: form.vin }) })
+          .catch(() => null);
+        setHint(!data ? "Каталог недоступен. Заполните данные вручную." :
+          data.brand || data.model ? "Проверьте данные из каталога" : "VIN не найден. Заполните данные вручную.");
+        setForm({ ...form, brand: data?.brand, model: data?.model, year: data?.year });
+        go("plate");
+        return;
+      }
       const car = await api("/api/cars", {
         method: "POST", body: JSON.stringify({ ...form, mileage: Number(form.mileage), year: Number(form.year) })
       });
       if (token !== getToken()) return;
       updateQuery("/api/cars", rows => rows ? [car, ...rows.filter(row => row.id !== car.id)] : rows);
-      onAdded?.(car);
-      if (fromChat) {
-        navigate(-1);
-        return;
-      }
-      setForm({});
-      setDetails(false);
+      onAdded(car);
     } catch (err) { setError(err.message); }
     finally { setBusy(false); }
   }
-
-  return (
-    <>
-      {(!onAdded || details) && <Back onClick={details ? () => { setDetails(false); setError(""); } : undefined} />}
-      {!onAdded && <h1>{user.role === "client" ? "Гараж" : "Партнёрские сервисы"}</h1>}
-      <CollectionStatus data={rows} error={loadError} />
-      {!client && rows?.map(shop => <article className="card" key={shop.id}>
-        <strong>{shop.name}</strong><p className="muted">{shop.area} · {shop.services}</p><p>{shop.phone}</p>
-      </article>)}
-      {client && !onAdded && !details && !fromChat && rows?.map(car => (
-        <article className="tile" key={car.id}>
-          <span className="glyph"><Icon name="car" /></span>
-          <span><strong>{car.brand} {car.model}</strong><p className="muted">{[car.year, car.plate].filter(Boolean).join(" · ")}</p></span>
-        </article>
-      ))}
-      {user.role === "client" && <form className="card vehicle-form" onSubmit={add}>
-        <h2>{details ? "Данные автомобиля" : "Добавить автомобиль"}</h2>
-        <p className="muted">{details ? form.brand + " " + form.model : "Шаг 1 из 2"}</p>
-        {(details ? carFields.slice(3) : carFields.slice(0, 3)).map(([key, title, placeholder]) => (
-          <label key={key}>{title}
-            <input value={form[key] || ""} placeholder={placeholder} required={!details || key === "mileage"}
-              {...(key === "mileage" ? { type: "number", min: 0, max: 99999999, inputMode: "numeric" } : {})}
-              {...(key === "year" ? { type: "number", min: 1970, max: 2027, inputMode: "numeric" } : {})}
-              onChange={e => setForm({ ...form, [key]: e.target.value })} />
-          </label>
-        ))}
-        <button className="btn" disabled={busy}>{details ? "Сохранить" : "Продолжить"}</button>
-      </form>}
-      {error && <p className="error" role="alert">{error}</p>}
-    </>
-  );
+  return <form className="vehicle-form wizard" onSubmit={submit}>
+    {!vin && <button className="dismiss previous" type="button" aria-label="Назад"
+      onClick={() => go(details ? (form.vin ? "plate" : "direct") : "vin")}><ChevronLeft /></button>}
+    <h2>{vin ? <>Добавить автомобиль<br />в гараж</> : details ? "Данные автомобиля" : "Госномер"}</h2>
+    <p>{vin ? "VIN указан в ПТС, СТС и на кузове автомобиля" : details ? hint || "Укажите данные вручную" :
+      direct ? "Данные автомобиля вы заполните на следующем шаге" : [form.brand, form.model, form.year].filter(Boolean).join(" ") || hint}</p>
+    {details ? <div className="vehicle-grid">{carFields.map(([key, title, placeholder]) =>
+      <label key={key}>{title}
+        <input value={form[key] || ""} placeholder={placeholder} required
+          {...(key === "mileage" ? { type: "number", min: 0, max: 99999999, inputMode: "numeric" } : {})}
+          {...(key === "year" ? { type: "number", min: 1970, max: 2027, inputMode: "numeric" } : {})}
+          onChange={e => setForm({ ...form, [key]: e.target.value })} />
+      </label>)}</div> :
+      <label className="registration-field" key={field}>{vin ? "VIN" : "Госномер"}
+        <input autoFocus autoComplete="off" autoCapitalize="characters" spellCheck={false} readOnly={busy}
+          placeholder={vin ? "17 символов" : "А123ВС777"} value={form[field]}
+          onChange={e => setForm({ ...form, [field]: e.target.value.toUpperCase().replace(/[\s-]/g, "") })} />
+      </label>}
+    {vin && form.vin && /[^A-HJ-NPR-Z0-9]/.test(form.vin) && <small>Используйте цифры и латинские буквы без I, O и Q</small>}
+    {error && <p className="error" role="alert">{error}</p>}
+    <footer>
+      {vin && <button type="button" disabled={busy} onClick={() => go("direct")}>Добавить по госномеру</button>}
+      {step === "plate" && <button type="button" onClick={() => { setForm({ ...form, plate: "" }); go("details"); }}>Пропустить</button>}
+      <button className="btn" disabled={busy || (!details && !valid)}>
+        {busy ? vin ? "Проверяем VIN…" : "Сохраняем…" : details ? "Сохранить" : "Продолжить"}
+      </button>
+    </footer>
+  </form>;
 }
 
 function Requests() {

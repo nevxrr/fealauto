@@ -159,6 +159,44 @@ function readCar(row) {
   return { ...row, notes: JSON.parse(row.notes || "[]"), targets: JSON.parse(row.targets || "{}") };
 }
 
+const vinPattern = /^[A-HJ-NPR-Z0-9]{17}$/;
+
+function readFavoritVehicle(xml) {
+  const row = xml.match(/<row\b[^>]*>[\s\S]*?<\/row>/)?.[0];
+  if (!row) return {};
+  const attribute = (tag, name) => (tag?.match(new RegExp('\\s' + name + '="([^"]*)"'))?.[1] || "")
+    .replace(/&#(x[\da-f]+|\d+);/gi, (_, code) => String.fromCodePoint(Number("0" + code)))
+    .replaceAll("&quot;", '"').replaceAll("&apos;", "'").replaceAll("&amp;", "&").trim();
+  const header = row.split(">")[0];
+  const values = {};
+  for (const [tag] of row.matchAll(/<attribute\b[^>]*>/g)) {
+    values[attribute(tag, "key")] = attribute(tag, "value");
+  }
+  const year = [values.manufactured, values.date].map(value => value?.match(/\b(?:19|20)\d{2}$/)?.[0])
+    .find(value => value >= 1970 && value <= 2027);
+  return { brand: attribute(header, "brand"), model: attribute(header, "name"), year };
+}
+
+app.post("/api/cars/vin", auth, requireRole("client"), async (req, res) => {
+  const vin = String(req.body?.vin || "").trim().toUpperCase();
+  if (!vinPattern.test(vin)) return res.status(400).json({ error: "Проверьте VIN" });
+  const { FAVORIT_USER_ID: id, FAVORIT_USER_HASH: hash } = process.env;
+  const unavailable = () => res.status(503).json({ error: "Каталог временно недоступен" });
+  if (!id || !hash) return unavailable();
+  try {
+    const response = await fetch("https://lk.favorit-parts.ru/rest/vehicles/?ft=findByVIN&vin=" + vin, {
+      headers: { Cookie: `user_id=${id}; user_hash=${hash}`, "User-Agent": "Mozilla/5.0" },
+      redirect: "error", signal: AbortSignal.timeout(8000)
+    });
+    if (!response.ok) return unavailable();
+    const xml = await response.text();
+    if (!xml.includes("<FindVehicleByVIN")) return unavailable();
+    res.json(readFavoritVehicle(xml));
+  } catch {
+    unavailable();
+  }
+});
+
 app.get("/api/cars", auth, (req, res) => {
   res.json(db.prepare(carQuery + " ORDER BY c.id DESC").all(req.user.id).map(readCar));
 });
