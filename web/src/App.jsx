@@ -387,8 +387,12 @@ function NewRequest({ user, active, selectedId, setSelectedId }) {
   const [attachmentStep, setAttachmentStep] = useState(null);
   const [files, setFiles] = useState([]);
   const [createdId, setCreatedId] = useState(null);
-  const symptoms = [...messages.filter(item => item.role === "user").map(item => item.content), text.trim()]
-    .filter(Boolean).join("\n");
+  const [complaint, ...details] = [...new Set(
+    [...messages.filter(item => item.role === "user").map(item => item.content), text.trim()].filter(Boolean)
+  )];
+  const symptoms = details.length
+    ? [`Жалоба: ${complaint}`, ...details.map(detail => `Уточнение клиента: ${detail}`)].join("\n")
+    : complaint || "";
   useEffect(() => {
     if (!active || !cars || !beforeAdd.current) return;
     const added = cars.find(car => !beforeAdd.current.has(car.id));
@@ -453,6 +457,10 @@ function NewRequest({ user, active, selectedId, setSelectedId }) {
 
   async function submitRequest(attachFiles) {
     if (busy) return;
+    if (!createdId && attachmentStep.symptoms.trim().length < 8) {
+      setError("Опишите симптомы подробнее");
+      return;
+    }
     if (createdId && !attachFiles) {
       finish(createdId);
       return;
@@ -510,7 +518,7 @@ function NewRequest({ user, active, selectedId, setSelectedId }) {
         </div>}
         {messages.map((item, index) => <div key={index} className={`bubble ${item.role}`}>{item.content}</div>)}
         {thinking && <div className="thinking" role="status">Ассистент думает<i /><i /><i /></div>}
-      {draft && ready && !thinking && (
+      {draft?.probableCause && ready && !thinking && (
         <article className="card">
           <span className="badge warn">Предварительная оценка</span>
           <h3>{draft.probableCause || "Нужен осмотр"}</h3>
@@ -535,6 +543,14 @@ function NewRequest({ user, active, selectedId, setSelectedId }) {
         {attachmentStep && (
           <section className="card attachments">
             <h3>{createdId ? "Файлы к заявке" : "Можете приложить фото, аудио или видео?"}</h3>
+            {!createdId && <label className="vehicle-form">
+              Описание для мастера
+              <textarea value={attachmentStep.symptoms} maxLength={2000} rows={4} disabled={busy}
+                onChange={event => {
+                  const value = event.target.value;
+                  setAttachmentStep(current => ({ ...current, symptoms: value }));
+                }} />
+            </label>}
             {!createdId && <p className="muted">Например, фото повреждения, запись звука или видео с симптомом. До 12 МБ на файл.</p>}
             {!busy && <label className="attachment-picker">
               <Icon name="attach" /> <span>Выбрать файлы</span>
@@ -630,7 +646,7 @@ function RequestDetail({ user }) {
         <span className="badge">{STATUS[item.status] || item.status}</span>
       </div>
       <h1>{item.title}</h1>
-      <p>{item.symptoms}</p>
+      <p className="request-symptoms">{item.symptoms}</p>
       {item.car && <p className="muted">{item.car.brand} {item.car.model}, {item.car.year}</p>}
       {item.probable_cause && <article className="card"><span className="badge warn">Предварительно, не окончательно</span><p>{item.probable_cause}</p><p className="muted">Узел: {item.node || "уточняется"}</p><p className="price">{money(item.price_min)} – {money(item.price_max)}</p></article>}
       {item.workshop && <p className="muted">Сервис: {item.workshop.name}</p>}

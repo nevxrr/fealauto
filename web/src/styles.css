@@ -1009,3 +1009,5 @@ dialog .btn:disabled { background: #ffffff12; color: #a7b0bf; opacity: 1; }
   max-height: min(94dvh, calc(var(--sheet-visible-height, 100dvh) - 12px));
   scroll-padding: 56px 0 24px;
 }
+
+.request-symptoms { white-space: pre-line; }
