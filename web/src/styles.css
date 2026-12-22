@@ -982,7 +982,7 @@ dialog .btn:disabled { background: #ffffff12; color: #a7b0bf; opacity: 1; }
 .vehicle-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 0 12px; }
 .vehicle-grid label:nth-child(-n+2) { grid-column: 1/-1; }
 .wizard footer { margin-top: clamp(16px,6dvh,60px); display: grid; gap: 10px; }
-.wizard footer button[type=button] { min-height: 44px; color: #80bcff; font-weight: 650; }
+.wizard footer button[type=button] { background: transparent; border: 0; min-height: 44px; color: #80bcff; font-weight: 650; }
 @media (prefers-reduced-motion: no-preference) {
   dialog[open] { animation: sheet-in .32s cubic-bezier(.2,.8,.25,1); }
   dialog[open]::backdrop { animation: veil-in .24s ease; }
