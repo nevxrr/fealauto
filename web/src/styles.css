@@ -990,3 +990,22 @@ dialog .btn:disabled { background: #ffffff12; color: #a7b0bf; opacity: 1; }
 }
 @keyframes sheet-in { from { transform: translateY(100%); } }
 @keyframes veil-in { from { opacity: 0; } }
+
+.chat-bar .glass-back {
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  justify-content: center;
+  padding: 0;
+  color: var(--ink);
+  border-radius: 50%;
+  border: 1px solid #ffffff30;
+  background: linear-gradient(145deg, #ffffff22, #ffffff08);
+  box-shadow: inset 0 1px 2px #ffffff45, 0 4px 14px #0003;
+}
+
+.add-vehicle-dialog[open] {
+  bottom: var(--sheet-bottom, 0px);
+  max-height: min(94dvh, calc(var(--sheet-visible-height, 100dvh) - 12px));
+  scroll-padding: 56px 0 24px;
+}

@@ -23,14 +23,14 @@ function Icon({ name }) {
   return <Glyph className="icon" strokeWidth={1.8} aria-hidden="true" />;
 }
 
-function Back({ onClick }) {
+function Back({ onClick, iconOnly = false }) {
   const navigate = useNavigate();
   function previous() {
     if (window.history.state?.idx > 0) navigate(-1);
     else navigate("/", { replace: true });
   }
-  return <button className="back" type="button" onClick={onClick || previous}>
-    <ArrowLeft size={19} /> Назад
+  return <button className={iconOnly ? "back glass-back" : "back"} type="button" aria-label="Назад" onClick={onClick || previous}>
+    {iconOnly ? <ChevronLeft size={24} /> : <><ArrowLeft size={19} /> Назад</>}
   </button>;
 }
 
@@ -162,7 +162,7 @@ function Shell({ user, children }) {
           )}
         </nav>
         {client && <main className="conversation" hidden={!chatOpen}>
-          <div className="chat-bar"><Back /><h1>Запись в сервис</h1></div>
+          <div className="chat-bar"><Back iconOnly /><h1>Запись в сервис</h1></div>
           <NewRequest user={user} active={chatOpen} selectedId={selectedId} setSelectedId={setSelectedId} />
         </main>}
         {!chatOpen && <main className="screen" key={path}>
@@ -255,6 +255,26 @@ function Garage({ user }) {
 }
 
 function VehicleWizard({ onAdded }) {
+  const formRef = useRef(null);
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    const sheet = formRef.current?.closest("dialog");
+    if (!viewport || !sheet) return;
+    function fitSheet() {
+      const bottom = document.documentElement.clientHeight - viewport.height - viewport.offsetTop;
+      sheet.style.setProperty("--sheet-bottom", `${Math.max(0, bottom)}px`);
+      sheet.style.setProperty("--sheet-visible-height", `${viewport.height}px`);
+    }
+    fitSheet();
+    viewport.addEventListener("resize", fitSheet);
+    viewport.addEventListener("scroll", fitSheet);
+    return () => {
+      viewport.removeEventListener("resize", fitSheet);
+      viewport.removeEventListener("scroll", fitSheet);
+      sheet.style.removeProperty("--sheet-bottom");
+      sheet.style.removeProperty("--sheet-visible-height");
+    };
+  }, []);
   const [form, setForm] = useState({ vin: "", plate: "" });
   const [step, setStep] = useState("vin");
   const [busy, setBusy] = useState(false);
@@ -301,7 +321,7 @@ function VehicleWizard({ onAdded }) {
     } catch (err) { setError(err.message); }
     finally { setBusy(false); }
   }
-  return <form className="vehicle-form wizard" onSubmit={submit}>
+  return <form ref={formRef} className="vehicle-form wizard" onSubmit={submit}>
     {!vin && <button className="dismiss previous" type="button" aria-label="Назад"
       onClick={() => go(details ? (form.vin ? "plate" : "direct") : "vin")}><ChevronLeft /></button>}
     <h2>{vin ? <>Добавить автомобиль<br />в гараж</> : details ? "Данные автомобиля" : "Госномер"}</h2>
@@ -315,7 +335,7 @@ function VehicleWizard({ onAdded }) {
           onChange={e => setForm({ ...form, [key]: e.target.value })} />
       </label>)}</div> :
       <label className="registration-field" key={field}>{vin ? "VIN" : "Госномер"}
-        <input autoFocus autoComplete="off" autoCapitalize="characters" spellCheck={false} readOnly={busy}
+        <input autoComplete="off" autoCapitalize="characters" spellCheck={false} readOnly={busy}
           placeholder={vin ? "17 символов" : "А123ВС777"} value={form[field]}
           onChange={e => setForm({ ...form, [field]: e.target.value.toUpperCase().replace(/[\s-]/g, "") })} />
       </label>}
@@ -475,11 +495,10 @@ function NewRequest({ user, active, selectedId, setSelectedId }) {
     <>
       <div className="waves" aria-hidden="true"><i /><i /></div>
       <div className="chat" ref={chat} role="log" aria-label="Диалог с ассистентом">
-        {!messages.length && <section className="guide">
-          <div><Icon name="spark" /> FEAL Ассистент</div>
-          <h1>Что случилось с автомобилем?</h1>
-          <p>Расскажите, что заметили и когда. Я задам уточняющие вопросы и подготовлю заявку в сервис.</p>
-        </section>}
+        <div className="bubble assistant">
+          Здравствуйте! Выберите автомобиль и расскажите, что заметили и когда это происходит.
+          Я задам уточняющие вопросы и подготовлю заявку, которую вы сможете проверить перед отправкой в сервис.
+        </div>
         {error && !attachmentStep && !messages.length && <p className="error" role="alert">{error}</p>}
         {hintsEnabled && !messages.length && <div className="examples">
           {["Стук в подвеске", "Бьёт руль при торможении", "Не заводится двигатель"].map(example =>
